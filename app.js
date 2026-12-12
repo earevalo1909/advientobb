@@ -173,9 +173,13 @@ function renderCalendar() {
     const open = canOpenDay(day);
     const done = state.openedDays.has(day.id);
     const button = document.createElement('button');
+    const chapter = day.day_number <= 24 ? 'christmas-door' : 'newyear-door';
     const statusClass = done ? 'completed' : open ? 'unlocked-tile' : 'locked-tile';
     const specialClass = day.day_number === 24 ? 'holiday-door' : day.day_number === 31 ? 'final-door' : '';
-    button.className = `day-tile ${statusClass} ${day.day_number > 24 ? 'new-year-tile' : ''} ${specialClass}`;
+    const holidaySymbols = ['❄','🎄','🎁','🔔','⭐','🕯','🍬','❅','🌟','🧦','🎀','❄','🦌','🎄','🎁','🔔','⭐','🕯','🍬','❅','🌟','🎀','🦌','🎄'];
+    const newYearSymbols = ['✨','❄','🌙','⭐','🎆','🥂','🌟'];
+    const symbol = day.day_number <= 24 ? holidaySymbols[(day.day_number - 1) % holidaySymbols.length] : newYearSymbols[(day.day_number - 25) % newYearSymbols.length];
+    button.className = `day-tile ${chapter} ${statusClass} ${day.day_number > 24 ? 'new-year-tile' : ''} ${specialClass}`;
     button.disabled = !open;
     button.setAttribute('aria-label', `Día ${day.day_number}. ${done ? 'Recuerdo guardado' : open ? 'Sorpresa disponible' : 'Aún no disponible'}.`);
     button.innerHTML = `
@@ -183,7 +187,7 @@ function renderCalendar() {
       <span class="door-surface">
         <span class="door-panel door-panel-top"></span>
         <span class="door-panel door-panel-bottom"></span>
-        <span class="door-wreath">${done ? '✦' : open ? '❦' : '✧'}</span>
+        <span class="door-wreath">${done ? '♡' : symbol}</span>
         <span class="tile-number">${String(day.day_number).padStart(2, '0')}</span>
         <span class="tile-label">${day.day_number <= 24 ? 'Navidad' : 'Año nuevo'}</span>
         <span class="door-knob"></span>
