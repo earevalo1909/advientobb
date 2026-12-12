@@ -170,16 +170,35 @@ function canOpenDay(day) {
 function renderCalendar() {
   const grid = $('calendar-grid'); grid.innerHTML = '';
   state.days.forEach(day => {
-    const open = canOpenDay(day); const done = state.openedDays.has(day.id);
-    const button = document.createElement('button'); button.className = `day-tile ${done?'completed':''} ${day.day_number>24?'new-year-tile':''}`; button.disabled = !open;
-    button.innerHTML = `<span class="tile-icon">${done?'✧':open?'❄':'•'}</span><span class="tile-number">${String(day.day_number).padStart(2,'0')}</span><span class="tile-label">${day.day_number<=24?'Navidad':'Año nuevo'}</span>`;
+    const open = canOpenDay(day);
+    const done = state.openedDays.has(day.id);
+    const button = document.createElement('button');
+    const statusClass = done ? 'completed' : open ? 'unlocked-tile' : 'locked-tile';
+    const specialClass = day.day_number === 24 ? 'holiday-door' : day.day_number === 31 ? 'final-door' : '';
+    button.className = `day-tile ${statusClass} ${day.day_number > 24 ? 'new-year-tile' : ''} ${specialClass}`;
+    button.disabled = !open;
+    button.setAttribute('aria-label', `Día ${day.day_number}. ${done ? 'Recuerdo guardado' : open ? 'Sorpresa disponible' : 'Aún no disponible'}.`);
+    button.innerHTML = `
+      <span class="door-hinge" aria-hidden="true"></span>
+      <span class="door-surface">
+        <span class="door-panel door-panel-top"></span>
+        <span class="door-panel door-panel-bottom"></span>
+        <span class="door-wreath">${done ? '✦' : open ? '❦' : '✧'}</span>
+        <span class="tile-number">${String(day.day_number).padStart(2, '0')}</span>
+        <span class="tile-label">${day.day_number <= 24 ? 'Navidad' : 'Año nuevo'}</span>
+        <span class="door-knob"></span>
+      </span>
+      <span class="door-status">${done ? 'Un recuerdo' : open ? 'Toca para abrir' : 'A su tiempo'}</span>`;
     button.title = open ? day.title : 'Esta sorpresa te espera cuando llegue su día.';
-    button.addEventListener('click', () => openDay(day.day_number)); grid.appendChild(button);
+    button.addEventListener('click', () => openDay(day.day_number));
+    grid.appendChild(button);
   });
   const doneCount = state.openedDays.size;
   $('progress-count').textContent = `${doneCount} / 31`;
-  $('progress-bar').style.width = `${Math.min(100, doneCount/31*100)}%`;
-  $('progress-caption').textContent = doneCount ? `Ya guardamos ${doneCount} pequeños momentos en nuestra historia.` : 'Cada puerta que abras será un detalle más para guardar en el corazón.';
+  $('progress-bar').style.width = `${Math.min(100, doneCount / 31 * 100)}%`;
+  $('progress-caption').textContent = doneCount
+    ? `Ya guardamos ${doneCount} pequeños momentos en nuestra historia.`
+    : 'Cada puertecita guarda un detalle que preparé pensando en ti.';
 }
 
 async function openDay(dayNumber) {
@@ -440,14 +459,56 @@ async function loadAdminResponses(){
 }
 
 // Álbum compartido
+function memoryCardMarkup(item, imageUrl = '') {
+  const dateLabel = item.created_at
+    ? new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short' }).format(new Date(item.created_at))
+    : 'Para siempre';
+  const author = item.profiles?.display_name || item.author || 'Nosotros';
+  const photo = imageUrl
+    ? `<img src="${esc(imageUrl)}" alt="Fotografía de un recuerdo compartido" loading="lazy">`
+    : '<div class="memory-placeholder"><span>✧</span><small>Un instante para guardar</small></div>';
+  return `<article class="memory-card ${imageUrl ? 'has-photo' : 'text-memory'}">
+    <span class="memory-tape" aria-hidden="true"></span>
+    <div class="memory-photo">${photo}</div>
+    <div class="memory-caption">
+      <p>${esc(item.caption)}</p>
+      <div class="memory-meta"><span>♡ ${esc(author)}</span><time>${esc(dateLabel)}</time></div>
+    </div>
+    <span class="memory-seal" aria-hidden="true">✦</span>
+  </article>`;
+}
+
 async function loadMemories(){
-  const grid=$('memories-grid');grid.innerHTML='';
-  if(state.demo){grid.innerHTML='<article class="memory-card"><p>“Los momentos más sencillos también pueden convertirse en nuestros recuerdos favoritos.”</p></article><article class="memory-card"><p>Este álbum se llenará con las fotografías que ambos compartan.</p></article>';return;}
-  const {data,error}=await supabase.from('shared_memories').select('id,caption,media_path,created_at,profiles(display_name)').order('created_at',{ascending:false});
-  if(error){console.error('Error cargando recuerdos:',error);grid.textContent='No pudimos abrir el álbum en este momento. Vuelve a intentarlo pronto.';return;}
-  for(const item of data||[]){let img='';if(item.media_path){const {data:link}=await supabase.storage.from('advent-media').createSignedUrl(item.media_path,3600);if(link?.signedUrl)img=`<img src="${esc(link.signedUrl)}" alt="Recuerdo" loading="lazy">`;}
-    grid.insertAdjacentHTML('beforeend',`<article class="memory-card">${img}<p>${esc(item.caption)}</p><span class="tiny-note">Un recuerdo de ${esc(item.profiles?.display_name||'ustedes')}</span></article>`);}
-  if(!data?.length)grid.innerHTML='<p class="muted">Aún nos esperan muchos recuerdos por guardar. Puedes empezar con una fotografía que te haga sonreír. ♡</p>';
+  const grid = $('memories-grid');
+  grid.innerHTML = '';
+  if (state.demo) {
+    const examples = [
+      { caption: '“Los momentos más sencillos también pueden convertirse en nuestros recuerdos favoritos.”', author: 'Eduardo y Consuelo' },
+      { caption: 'Este álbum se llenará con esas fotografías que nos hacen volver a sonreír.', author: 'Nuestra historia' }
+    ];
+    grid.innerHTML = examples.map(item => memoryCardMarkup(item)).join('');
+    return;
+  }
+  const { data, error } = await supabase
+    .from('shared_memories')
+    .select('id,caption,media_path,created_at,profiles(display_name)')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.error('Error cargando recuerdos:', error);
+    grid.innerHTML = '<p class="memory-empty-note">Nuestro álbum está tomando aire un momento. Vuelve a abrirlo dentro de poquito. ♡</p>';
+    return;
+  }
+  for (const item of data || []) {
+    let imageUrl = '';
+    if (item.media_path) {
+      const { data: link } = await supabase.storage.from('advent-media').createSignedUrl(item.media_path, 3600);
+      if (link?.signedUrl) imageUrl = link.signedUrl;
+    }
+    grid.insertAdjacentHTML('beforeend', memoryCardMarkup(item, imageUrl));
+  }
+  if (!data?.length) {
+    grid.innerHTML = '<p class="memory-empty-note">Aún nos esperan muchas páginas bonitas. Empieza guardando una fotografía que te haga sonreír. ♡</p>';
+  }
 }
 async function addMemory(event){
   event.preventDefault();const caption=$('memory-caption').value.trim();const file=$('memory-file').files[0];if(!caption){setFeedback('memory-feedback','Cuéntame unas palabras sobre este instante.',true);return;}
