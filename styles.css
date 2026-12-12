@@ -10,3 +10,341 @@
 @media(max-width:600px){.welcome-screen{background-position:58% center}.welcome-shade{background:linear-gradient(90deg,rgba(8,24,19,.84),rgba(10,28,21,.55)),linear-gradient(0deg,rgba(8,20,16,.66),transparent 65%)}.welcome-topline,.welcome-footer{padding:18px;font-size:7px;letter-spacing:.12em}.welcome-content{margin:0 22px;padding:30px 0}.welcome-content h1{font-size:58px}.welcome-subtitle{font-size:18px}.portal-instruction{font-size:8px;letter-spacing:.1em}.instruction-line{width:18px}.star-hunt{width:100%}.calendar-grid{gap:5px}.day-tile{min-height:70px;padding:5px}.day-tile .tile-number{font-size:23px}.day-tile .tile-label{font-size:6px}.day-tile .tile-icon{font-size:10px}.calendar-legend{font-size:9px;gap:10px}.chapter-banner{padding:18px;align-items:flex-start}.chapter-stars{font-size:18px}.section-heading{align-items:flex-start;flex-direction:column}.chapter-pills{margin-top:4px}.view{padding-top:30px}.memories-grid,.music-library{grid-template-columns:1fr 1fr}.music-hero{flex-direction:column;align-items:flex-start}.form-row{grid-template-columns:1fr}.demo-actions{grid-template-columns:1fr}.login-card{padding:25px 20px}.day-modal-card{padding:25px 18px}.audio-dock{gap:7px}.audio-dock audio{width:42%;}.dock-track strong{font-size:13px}.dock-track span{font-size:8px}.app-footer{padding-bottom:95px}}
 
 .settings-action{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px}.campaign-settings{margin-bottom:18px}.campaign-settings .tiny-note{margin-top:5px}
+
+
+/* =========================================================
+   EDICIÓN ESPECIAL · PUERTAS DE ADVIENTO Y ÁLBUM INSTANTÁNEO
+   Rediseño visual sin modificar la lógica ni los permisos.
+   ========================================================= */
+:root{
+  --pine:#17392e;--pine-2:#28523f;--pine-3:#416b50;
+  --wine:#713746;--wine-2:#9a5960;
+  --gold:#d9b36c;--gold-light:#f4dfb2;
+  --cream:#fbf3e5;--paper:#f3e8d5;--ink:#26372e;
+  --line:rgba(226,195,133,.3);
+  --shadow:0 26px 75px rgba(4,15,10,.34);
+}
+.app-screen{
+  background:
+    radial-gradient(ellipse at 50% -10%,rgba(94,130,88,.25),transparent 42%),
+    radial-gradient(ellipse at 10% 50%,rgba(116,63,68,.10),transparent 35%),
+    linear-gradient(180deg,#19372d 0%,#10271f 58%,#0c2019 100%);
+}
+.app-header{
+  border-bottom:1px solid rgba(226,195,133,.22);
+  background:rgba(10,31,23,.88);
+  box-shadow:0 8px 30px rgba(0,0,0,.15);
+}
+.brand-sparkle{filter:drop-shadow(0 0 9px rgba(240,208,139,.5))}
+.nav-item{position:relative;letter-spacing:.045em}
+.nav-item:hover,.nav-item.active{border-color:transparent}
+.nav-item.active::after{
+  content:"";position:absolute;left:18%;right:18%;bottom:3px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.dashboard-hero{
+  position:relative;overflow:hidden;min-height:345px;padding:clamp(30px,5vw,65px);
+  border:1px solid rgba(235,209,157,.22);border-radius:18px;
+  background:
+    linear-gradient(90deg,rgba(8,28,20,.94) 0%,rgba(8,28,20,.75) 55%,rgba(8,28,20,.24) 100%),
+    url('assets/cabin-christmas.webp') center 52%/cover;
+  box-shadow:0 30px 80px rgba(0,0,0,.25);
+}
+.dashboard-hero::after{
+  content:"";position:absolute;inset:14px;border:1px solid rgba(240,215,165,.16);
+  border-radius:11px;pointer-events:none;
+}
+.hero-copy{position:relative;z-index:1}
+.dashboard-hero h2{max-width:650px;text-shadow:0 5px 24px rgba(0,0,0,.2)}
+.hero-copy>p:not(.eyebrow){font-size:18px;max-width:570px;color:rgba(255,247,230,.82)}
+.progress-card{
+  z-index:1;align-self:flex-end;border:1px solid rgba(237,209,156,.28);
+  border-radius:15px;background:linear-gradient(145deg,rgba(255,248,228,.13),rgba(255,248,228,.045));
+  box-shadow:0 18px 50px rgba(0,0,0,.18);backdrop-filter:blur(12px);
+}
+.progress-top{font-size:8px;letter-spacing:.15em}
+.progress-track{height:7px;background:rgba(255,255,255,.14)}
+.progress-track span{border-radius:20px;box-shadow:0 0 13px rgba(240,210,145,.42)}
+.section-heading{margin-top:58px}
+.section-heading h3{font-size:clamp(34px,4.3vw,48px);letter-spacing:-.02em}
+.calendar-heading{align-items:center}
+.calendar-heading>div:first-child{max-width:560px}
+.calendar-heading .eyebrow{letter-spacing:.22em}
+.chapter-pills span{
+  border:1px solid rgba(224,188,119,.25);border-radius:30px;
+  background:rgba(255,247,229,.035);padding:8px 13px;
+}
+
+/* El calendario se convierte en un pequeño mueble de puertas. */
+.calendar-layout{grid-template-columns:minmax(0,1fr) 205px;align-items:stretch;gap:25px}
+.calendar-grid{
+  position:relative;isolation:isolate;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:13px 11px;padding:24px 22px 28px;
+  border:1px solid rgba(223,187,117,.44);border-radius:19px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(244,218,165,.14),transparent 60%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 1px,transparent 1px 28px),
+    linear-gradient(145deg,#294837,#183329 56%,#132a21);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -12px 28px rgba(0,0,0,.16),0 22px 52px rgba(0,0,0,.19);
+}
+.calendar-grid::before{
+  content:"";position:absolute;inset:9px;border:1px solid rgba(226,192,127,.17);
+  border-radius:12px;pointer-events:none;z-index:-1;
+}
+.day-tile{
+  position:relative;isolation:isolate;perspective:900px;
+  min-width:0;min-height:145px;padding:0 0 17px;
+  border:0;border-radius:7px;background:transparent;overflow:visible;
+  display:block;color:#fff4d9;transition:filter .25s ease;
+}
+.day-tile::before{
+  content:"";position:absolute;z-index:-1;left:3px;right:3px;top:2px;bottom:18px;
+  border-radius:7px;
+  background:linear-gradient(135deg,#c29b5a,#6b4c2e 45%,#ad844a);
+  box-shadow:0 8px 13px rgba(0,0,0,.34),inset 0 1px 1px rgba(255,255,255,.4);
+}
+.door-surface{
+  position:absolute;inset:6px 8px 24px;
+  display:block;transform-origin:left center;transform-style:preserve-3d;
+  border:1px solid rgba(230,198,137,.77);border-radius:4px;
+  background:
+    radial-gradient(ellipse at 22% 8%,rgba(255,255,255,.15),transparent 38%),
+    repeating-linear-gradient(2deg,rgba(255,255,255,.025) 0 2px,rgba(0,0,0,.045) 3px 5px,transparent 6px 12px),
+    linear-gradient(90deg,rgba(0,0,0,.18),transparent 12%,transparent 85%,rgba(0,0,0,.2)),
+    linear-gradient(145deg,#477455 0%,#28543e 50%,#1b3c2e 100%);
+  box-shadow:inset 0 0 0 3px rgba(12,34,24,.34),inset 0 0 0 4px rgba(240,214,160,.18),4px 5px 9px rgba(0,0,0,.2);
+  transition:transform .42s cubic-bezier(.2,.75,.2,1),box-shadow .42s ease;
+}
+.door-panel{
+  position:absolute;left:13%;right:13%;height:29%;
+  border:1px solid rgba(226,197,140,.43);border-radius:2px;
+  box-shadow:inset 0 0 0 3px rgba(0,0,0,.08),0 1px 0 rgba(255,255,255,.08);
+}
+.door-panel-top{top:12%}
+.door-panel-bottom{bottom:12%}
+.door-hinge{
+  position:absolute;z-index:3;left:5px;top:28%;width:5px;height:45%;
+  background:repeating-linear-gradient(180deg,#e1bf7c 0 7px,#775632 7px 12px);
+  border:1px solid rgba(54,39,25,.6);border-radius:3px;
+  box-shadow:1px 1px 3px rgba(0,0,0,.4);
+}
+.door-wreath{
+  position:absolute;top:9%;left:0;right:0;
+  color:#f4dfad;font:18px var(--serif);
+  text-shadow:0 1px 7px rgba(255,221,147,.45);
+}
+.tile-number{
+  position:absolute;left:0;right:0;top:43%;
+  transform:translateY(-50%);
+  color:#fff0cb;font:600 clamp(25px,2.4vw,34px)/1 var(--serif);
+  text-shadow:0 2px 8px rgba(0,0,0,.42);
+}
+.tile-label{
+  position:absolute;left:0;right:0;bottom:9%;
+  color:rgba(255,242,211,.83);font-size:7px;letter-spacing:.15em;
+  text-transform:uppercase;
+}
+.door-knob{
+  position:absolute;right:12%;top:54%;width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle at 30% 25%,#fff1c5,#d2a45b 43%,#79502d 80%);
+  border:1px solid rgba(255,239,198,.72);
+  box-shadow:0 1px 3px rgba(0,0,0,.6),0 0 5px rgba(242,205,127,.25);
+}
+.door-status{
+  position:absolute;left:0;right:0;bottom:0;
+  color:rgba(255,240,209,.63);font-size:7px;line-height:1.3;
+  text-align:center;letter-spacing:.12em;text-transform:uppercase;
+}
+.day-tile:hover:not(:disabled){filter:brightness(1.14)}
+.day-tile:hover:not(:disabled) .door-surface{
+  transform:rotateY(-17deg) translateX(-2px);
+  box-shadow:inset 0 0 0 3px rgba(12,34,24,.34),inset 0 0 0 4px rgba(240,214,160,.18),12px 8px 15px rgba(0,0,0,.34);
+}
+.day-tile:active:not(:disabled) .door-surface{transform:rotateY(-24deg)}
+.day-tile:disabled{cursor:default;filter:saturate(.73) brightness(.78)}
+.day-tile.completed .door-surface{
+  background:
+    radial-gradient(ellipse at 50% 12%,rgba(255,231,191,.2),transparent 42%),
+    repeating-linear-gradient(2deg,rgba(255,255,255,.025) 0 2px,rgba(0,0,0,.045) 3px 5px,transparent 6px 12px),
+    linear-gradient(145deg,#92565a,#683743 55%,#492a32);
+}
+.day-tile.completed .door-wreath{color:#ffe2aa}
+.day-tile.new-year-tile .door-surface{
+  background:
+    radial-gradient(ellipse at 50% 12%,rgba(255,232,189,.18),transparent 40%),
+    repeating-linear-gradient(2deg,rgba(255,255,255,.025) 0 2px,rgba(0,0,0,.045) 3px 5px,transparent 6px 12px),
+    linear-gradient(145deg,#88505a,#683642 55%,#442932);
+}
+.day-tile.holiday-door::before,.day-tile.final-door::before{
+  background:linear-gradient(135deg,#f0d28f,#98723d 50%,#f0d28f);
+}
+.day-tile.holiday-door .door-surface,.day-tile.final-door .door-surface{
+  border-color:#f8dfaa;box-shadow:inset 0 0 0 3px rgba(12,34,24,.34),inset 0 0 0 5px rgba(246,218,160,.3),0 0 18px rgba(221,183,107,.18);
+}
+.calendar-legend{
+  padding:10px 4px 10px 20px;border:0;border-left:1px solid rgba(223,190,127,.25);
+  color:rgba(255,244,225,.78);font-size:10px;
+}
+.calendar-legend>div{margin-bottom:15px;gap:10px}
+.legend-dot{width:10px;height:10px;box-shadow:0 0 12px rgba(233,196,120,.28)}
+.legend-dot.locked{background:#839087}.legend-dot.completed{background:#a65e67}
+.calendar-legend p{font-size:17px;line-height:1.48;color:rgba(255,242,218,.69);margin-top:25px}
+.legend-ornament{font-size:38px;margin-top:22px;color:#d5b477}
+.chapter-banner{
+  position:relative;overflow:hidden;margin-top:42px;padding:30px 36px;
+  border:1px solid rgba(222,188,125,.28);border-radius:14px;
+  background:radial-gradient(ellipse at 90% 50%,rgba(205,161,93,.17),transparent 34%),linear-gradient(100deg,rgba(105,47,59,.52),rgba(27,57,43,.56));
+  box-shadow:0 18px 42px rgba(0,0,0,.12);
+}
+.chapter-banner h3{font-size:36px}
+.chapter-stars{filter:drop-shadow(0 0 9px rgba(242,210,145,.32))}
+
+/* Álbum: fotografías reveladas y pegadas en las páginas de un diario. */
+.memory-intro{
+  position:relative;padding:26px 30px;margin-bottom:32px;border:0;border-radius:13px;
+  background:linear-gradient(110deg,rgba(246,232,207,.12),rgba(255,255,255,.035));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.large-flower{display:grid;place-items:center;width:62px;height:62px;flex:none;border:1px solid rgba(225,191,125,.35);border-radius:50%;font-size:29px}
+.memory-intro h4{font-size:29px;color:#f6e7c8}
+.memory-intro p{max-width:720px;font:16px/1.5 var(--serif);color:rgba(255,244,225,.72)}
+.memories-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:34px 26px;align-items:start;padding:10px 4px 18px;perspective:1200px;
+}
+.memory-card{
+  position:relative;isolation:isolate;min-height:0;padding:15px 15px 19px;
+  background:linear-gradient(145deg,#fffaf0,#eee1cb);
+  border:0;border-radius:3px;color:#2b372e;
+  box-shadow:0 15px 32px rgba(0,0,0,.24),inset 0 0 0 1px rgba(117,87,51,.12);
+  transform:rotate(var(--memory-tilt,0deg));
+  transition:transform .32s ease,box-shadow .32s ease;
+}
+.memory-card:nth-child(4n+1){--memory-tilt:-2.1deg}
+.memory-card:nth-child(4n+2){--memory-tilt:1.4deg}
+.memory-card:nth-child(4n+3){--memory-tilt:-.7deg}
+.memory-card:nth-child(4n){--memory-tilt:2deg}
+.memory-card::after{
+  content:"";position:absolute;z-index:-1;inset:7px;border:1px solid rgba(140,103,57,.13);pointer-events:none;
+}
+.memory-card:hover{
+  z-index:2;transform:rotate(0deg) translateY(-8px) scale(1.025);
+  box-shadow:0 25px 48px rgba(0,0,0,.3),inset 0 0 0 1px rgba(117,87,51,.12);
+}
+.memory-tape{
+  position:absolute;z-index:3;left:50%;top:-9px;width:62px;height:20px;
+  transform:translateX(-50%) rotate(-3deg);
+  background:rgba(216,190,139,.67);
+  box-shadow:0 2px 5px rgba(0,0,0,.12);
+  clip-path:polygon(3% 0,97% 0,100% 100%,0 100%);
+}
+.memory-photo{
+  position:relative;overflow:hidden;aspect-ratio:1.12;
+  background:linear-gradient(145deg,#d9c8a7,#a89575);
+  box-shadow:inset 0 0 0 1px rgba(70,54,34,.15);
+}
+.memory-photo img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;filter:saturate(.92) contrast(1.02)}
+.memory-placeholder{
+  width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;
+  background:
+    radial-gradient(circle at 50% 36%,rgba(255,255,255,.45),transparent 24%),
+    linear-gradient(145deg,#c9b38e,#8d997e 55%,#526c57);
+  color:#fff7e7;text-shadow:0 2px 8px rgba(0,0,0,.25);
+}
+.memory-placeholder span{font:42px var(--serif)}
+.memory-placeholder small{font:italic 14px var(--serif);letter-spacing:.04em}
+.memory-caption{padding:13px 4px 0}
+.memory-caption p{margin:0;color:#354137;font:italic 20px/1.25 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere}
+.memory-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-top:14px;padding-top:9px;border-top:1px solid rgba(111,87,57,.17);
+  color:#887653;font-size:9px;letter-spacing:.06em;
+}
+.memory-meta time{text-transform:uppercase;white-space:nowrap}
+.memory-seal{position:absolute;right:17px;top:17px;color:rgba(255,245,224,.92);font-size:13px;text-shadow:0 1px 5px rgba(0,0,0,.4)}
+.memory-empty-note{
+  grid-column:1/-1;padding:30px 12px;text-align:center;
+  color:rgba(255,242,220,.72);font:italic 19px var(--serif);
+}
+.memory-form{
+  padding:28px 30px;margin-top:32px;border:1px solid rgba(225,191,125,.26);
+  border-radius:15px;background:linear-gradient(145deg,rgba(255,250,239,.09),rgba(255,250,239,.035));
+}
+.memory-form h4{font:600 29px var(--serif);color:#f7e8c9}
+.memory-form label{font-size:10px;letter-spacing:.08em}
+.memory-form input{
+  border:1px solid rgba(228,197,143,.28);border-radius:8px;
+  background:rgba(8,25,18,.48);padding:13px 14px;
+}
+.memory-form input[type="file"]{font-size:10px}
+.memory-form .btn{margin-top:15px;border-radius:30px;padding:13px 21px}
+
+/* Pequeños acabados comunes para que la experiencia se sienta como una sola historia. */
+.btn{border-radius:30px;letter-spacing:.09em}
+.btn-gold{background:linear-gradient(135deg,#f4dfad,#c69b55);box-shadow:0 10px 25px rgba(176,133,66,.22)}
+.btn-outline{border-radius:30px}
+.music-hero,.music-item{border-radius:14px}
+.music-hero{background:linear-gradient(130deg,rgba(249,239,218,.10),rgba(255,255,255,.025))}
+.music-item{padding:20px;background:linear-gradient(145deg,rgba(255,249,236,.085),rgba(255,249,236,.025))}
+.record-art{border:5px solid rgba(239,214,168,.12)}
+.day-modal-card{
+  border:1px solid rgba(239,210,157,.5);border-radius:17px;
+  background:radial-gradient(ellipse at 50% 0%,rgba(88,127,91,.25),transparent 55%),linear-gradient(145deg,#264638,#142b22);
+  box-shadow:0 35px 100px rgba(0,0,0,.58);
+}
+.content-card,.challenge-card,.activity-card{border-radius:12px}
+.audio-dock{border-radius:18px;padding:12px 16px;box-shadow:0 16px 50px rgba(0,0,0,.5)}
+.app-footer{padding-bottom:34px}
+
+/* Adaptación de las puertas y fotografías a pantallas pequeñas. */
+@media(max-width:1050px){
+  .calendar-layout{grid-template-columns:1fr}
+  .calendar-legend{display:flex;gap:18px;flex-wrap:wrap;border-left:0;border-top:1px solid rgba(223,190,127,.25);padding:18px 4px 4px}
+  .calendar-legend p{flex-basis:100%;margin:0}
+  .legend-ornament{display:none}
+}
+@media(max-width:900px){
+  .calendar-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 9px;padding:19px 16px 23px}
+  .day-tile{min-height:132px}
+  .memories-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 22px}
+}
+@media(max-width:600px){
+  .dashboard-hero{min-height:0;padding:34px 25px;border-radius:14px;background-position:59% center}
+  .dashboard-hero::after{inset:9px}
+  .hero-copy>p:not(.eyebrow){font-size:16px}
+  .progress-card{width:100%}
+  .calendar-heading{gap:15px}
+  .calendar-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:11px 8px;padding:17px 12px 20px;border-radius:14px}
+  .day-tile{min-height:116px;padding-bottom:15px}
+  .day-tile::before{left:2px;right:2px;bottom:16px}
+  .door-surface{inset:5px 6px 21px}
+  .door-hinge{left:4px;width:4px}
+  .tile-number{font-size:27px}
+  .tile-label{font-size:6px;letter-spacing:.1em}
+  .door-status{font-size:6px;letter-spacing:.08em}
+  .door-knob{width:6px;height:6px}
+  .calendar-legend{gap:10px 15px}
+  .calendar-legend>div{font-size:9px;margin-bottom:5px}
+  .chapter-banner{border-radius:12px;padding:22px}
+  .chapter-banner h3{font-size:30px}
+  .memory-intro{padding:20px;gap:15px}
+  .large-flower{width:48px;height:48px;font-size:23px}
+  .memory-intro h4{font-size:24px}
+  .memory-intro p{font-size:14px}
+  .memories-grid{gap:23px 14px;padding:12px 1px}
+  .memory-card{padding:10px 10px 14px}
+  .memory-photo{aspect-ratio:.95}
+  .memory-caption{padding-top:10px}
+  .memory-caption p{font-size:17px}
+  .memory-meta{font-size:7px;gap:4px;margin-top:10px;padding-top:7px}
+  .memory-tape{width:49px;height:16px;top:-7px}
+  .memory-form{padding:22px 18px;border-radius:12px}
+  .memory-form h4{font-size:25px}
+  .app-footer{padding-bottom:100px}
+}
+@media(max-width:370px){
+  .calendar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .memories-grid{grid-template-columns:1fr;max-width:340px;margin:0 auto}
+  .memory-photo{aspect-ratio:1.18}
+}
