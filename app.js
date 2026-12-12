@@ -1,0 +1,478 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const CFG = window.APP_CONFIG || {};
+const SUPABASE_READY = Boolean(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+const supabase = SUPABASE_READY ? createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  demo: false, demoRole: null, session: null, profile: null, campaignYear: Number(CFG.CAMPAIGN_YEAR) || new Date().getFullYear(),
+  days: [], selectedDay: 1, selectedDayId: null, openedDays: new Set(), currentTrack: null, toastTimer: null
+};
+
+const MUSIC_SESSION_KEY_PREFIX = 'udpt-login-music:';
+function getMusicAssignmentKey({ newLogin = false } = {}) {
+  const keyName = MUSIC_SESSION_KEY_PREFIX + userId();
+  if (newLogin) sessionStorage.removeItem(keyName);
+  let assignmentKey = sessionStorage.getItem(keyName);
+  if (!assignmentKey) {
+    if (globalThis.crypto?.randomUUID) assignmentKey = globalThis.crypto.randomUUID();
+    else if (globalThis.crypto?.getRandomValues) {
+      const bytes = new Uint8Array(16); globalThis.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+      assignmentKey = `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    } else throw new Error('Tu navegador no permite generar una clave segura de sesión.');
+    sessionStorage.setItem(keyName, assignmentKey);
+  }
+  return assignmentKey;
+}
+
+const DEFAULT_DAYS = [
+  'Una carta que nace del corazón','El recuerdo al que siempre vuelvo','La melodía que me lleva a ti','Un secreto escrito para nosotros','Lo que esconden nuestras fotografías','Un regalo que no necesita envoltura','Ese instante que nunca olvido','Una voz que quiero guardar','¿Cuánto conoces mi corazón?','La banda sonora de lo nuestro','Cinco razones para sonreír contigo','Cada pieza nos acerca','Una pregunta que quiero hacerte','Un mensaje bajo las estrellas','Todos los caminos que soñamos','La historia que todavía nos hace reír','Unas palabras para nuestro futuro','Un detalle para consentirte','El tesoro de nuestros recuerdos','Todo lo bonito que aún nos espera','Los detalles que guarda el corazón','Una canción con un secreto','Las últimas piezas de nuestra historia','La película de nosotros',
+  'La magia permanece en nosotros','Nuestro año en fotografías','Todo lo que agradezco de ti','Los sueños que nos esperan','Promesas que nos cuidan','Doce deseos, un mismo camino','Por todo lo que aún nos espera'
+];
+const DEFAULT_INTROS = [
+  'Preparé este pequeño detalle pensando en ti. Ojalá al descubrirlo sientas, aunque sea un poquito, todo el cariño que puse aquí.',
+  'Hay instantes que el tiempo no se lleva. Hoy quiero volver contigo a uno de esos momentos que hacen sonreír al corazón.',
+  'A veces una melodía dice lo que las palabras no alcanzan. Escúchala despacito y deja que te encuentre.'
+];
+
+function esc(value='') { return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function notify(message) {
+  const toast = $('toast'); toast.textContent = message; toast.classList.add('show');
+  clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+function setFeedback(id, message, isError=false) {
+  const node = $(id); if (!node) return; node.textContent = message; node.style.color = isError ? '#f1a7a7' : '';
+}
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); }
+function isAdmin() { return state.demo ? state.demoRole === 'admin' : state.profile?.role === 'admin'; }
+function userId() { return state.demo ? (state.demoRole === 'admin' ? 'demo-admin' : 'demo-participant') : state.session?.user?.id; }
+function displayName() { return state.profile?.display_name || (isAdmin() ? 'Eduardo' : 'Consuelo'); }
+function makeDemoDays() { return DEFAULT_DAYS.map((title, index) => ({ id:`demo-day-${index+1}`, day_number:index+1, title, subtitle:index<24?'El misterio de los 24 recuerdos':'Nuestra historia continúa', intro:index===30?'No es una despedida: es otra página que todavía nos queda por escribir.':(DEFAULT_INTROS[index%DEFAULT_INTROS.length]), day_theme:index<24?'christmas':'new-year', is_published:true })); }
+
+// Entrada interactiva: encontrar la estrella correcta antes de mostrar el acceso.
+document.querySelectorAll('.star-choice').forEach((button) => button.addEventListener('click', () => {
+  if (button.dataset.star === '3') {
+    button.classList.add('found'); $('star-feedback').textContent = 'La encontraste. Una pequeña historia de amor te está esperando.';
+    $('enter-portal-btn').classList.remove('hidden');
+    document.querySelectorAll('.star-choice').forEach(b => b.disabled = true);
+  } else {
+    button.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:260});
+    $('star-feedback').textContent = 'Casi... la estrella que buscamos sigue brillando por ahí. Inténtalo una vez más.';
+  }
+}));
+$('enter-portal-btn').addEventListener('click', () => showScreen('login-screen'));
+$('back-to-welcome').addEventListener('click', () => showScreen('welcome-screen'));
+$('demo-participant').addEventListener('click', () => startDemo('participant'));
+$('demo-admin').addEventListener('click', () => startDemo('admin'));
+$('login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!supabase) { setFeedback('login-feedback', 'Esta puerta necesita un pequeño ajuste. Vuelve a intentarlo más tarde.', true); return; }
+  setFeedback('login-feedback', 'Abriendo tu rincón…');
+  const email = $('login-email').value.trim(); const password = $('login-password').value;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) { setFeedback('login-feedback', 'El correo o la contraseña no coinciden. Revísalos con calma e inténtalo otra vez.', true); return; }
+  await loadAuthenticatedUser(data.session, { newLogin: true });
+});
+$('logout-btn').addEventListener('click', async () => {
+  const oldUserId = userId();
+  if (!state.demo && supabase) await supabase.auth.signOut();
+  if (oldUserId) sessionStorage.removeItem(MUSIC_SESSION_KEY_PREFIX + oldUserId);
+  state.session = null; state.profile = null; state.demo = false; state.demoRole = null; stopPlayer(); showScreen('welcome-screen'); notify('Has guardado este momento. Hasta pronto.');
+});
+
+document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => activateView(button.dataset.view)));
+document.querySelectorAll('.admin-tab').forEach(button => button.addEventListener('click', () => activateAdminPanel(button.dataset.adminPanel)));
+$('close-day-modal').addEventListener('click', closeDayModal);
+$('day-modal').addEventListener('click', (event) => { if (event.target === $('day-modal')) closeDayModal(); });
+$('dock-close').addEventListener('click', () => $('audio-dock').classList.add('hidden'));
+$('save-day-btn').addEventListener('click', saveDay);
+$('save-campaign-year-btn').addEventListener('click', saveCampaignYear);
+$('add-content-btn').addEventListener('click', addDayContent);
+$('add-challenge-btn').addEventListener('click', addChallenge);
+$('upload-track-btn').addEventListener('click', uploadTrack);
+$('add-activity-btn').addEventListener('click', addActivity);
+$('refresh-responses-btn').addEventListener('click', loadAdminResponses);
+$('memory-form').addEventListener('submit', addMemory);
+$('admin-day-select').addEventListener('change', async (event) => { state.selectedDay = Number(event.target.value); await fillAdminDay(); });
+
+async function startDemo(role) {
+  stopPlayer();
+  state.demo = true; state.demoRole = role; state.session = null;
+  state.profile = { id:userId(), display_name:role==='admin'?'Eduardo':'Consuelo', role };
+  state.days = makeDemoDays(); state.openedDays = new Set();
+  await enterApp();
+}
+async function loadAuthenticatedUser(session, { newLogin = false } = {}) {
+  state.demo = false; state.session = session;
+  const { data: profile, error } = await supabase.from('profiles').select('id, display_name, role').eq('id', session.user.id).single();
+  if (error || !profile) { console.error('No se pudo cargar el perfil:', error); setFeedback('login-feedback', 'No pudimos abrir tu espacio esta vez. Avísame para revisar la invitación.', true); await supabase.auth.signOut(); return; }
+  state.profile = profile;
+  await enterApp({ newLogin });
+}
+async function enterApp({ newLogin = false } = {}) {
+  showScreen('app-screen');
+  $('demo-banner').classList.toggle('hidden', !state.demo);
+  $('user-role-label').textContent = displayName();
+  $('welcome-name').innerHTML = isAdmin() ? 'Tu rincón para preparar <em>cada detalle</em>' : `Qué alegría tenerte aquí, <em>${esc(displayName())}</em>`;
+  document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin()));
+  if (!state.demo) await loadSettings();
+  $('year-label').textContent = String(state.campaignYear);
+  if ($('campaign-year-field')) $('campaign-year-field').value = String(state.campaignYear);
+  $('today-label').textContent = 'UN DICIEMBRE PARA RECORDAR';
+  if (isAdmin()) activateView('admin-view'); else activateView('home-view');
+  // La música se asigna al entrar tras autenticar, nunca al abrir una fecha.
+  await Promise.all([loadCalendar(), startLoginMusic({ newLogin })]);
+  if (isAdmin()) { populateAdminDaySelect(); await fillAdminDay(); await loadAdminTrackList(); await loadAdminResponses(); }
+  else { await loadMemories(); await loadMusicLibrary(); }
+}
+async function loadSettings() {
+  const { data } = await supabase.from('app_settings').select('campaign_year').eq('id', true).maybeSingle();
+  if (data?.campaign_year) state.campaignYear = data.campaign_year;
+}
+function activateView(id) {
+  // La zona de preparación nunca se abre desde una cuenta participante.
+  if (id === 'admin-view' && !isAdmin()) {
+    notify('Sigamos descubriendo las pequeñas sorpresas que esperan por ti. ♡');
+    id = 'home-view';
+  }
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active-view'));
+  $(id)?.classList.add('active-view');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === id));
+  if (id === 'responses-view' && isAdmin()) loadAdminResponses();
+}
+function activateAdminPanel(id) {
+  document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active-admin-panel'));
+  document.querySelectorAll('.admin-tab').forEach(t => t.classList.toggle('active', t.dataset.adminPanel === id));
+  $(id).classList.add('active-admin-panel');
+  if (id === 'music-admin-panel') loadAdminTrackList();
+  if (id === 'responses-admin-panel') loadAdminResponses();
+}
+
+async function loadCalendar() {
+  if (state.demo) { state.days = makeDemoDays(); renderCalendar(); return; }
+  const { data, error } = await supabase.from('calendar_days').select('*').order('day_number');
+  if (error) { console.error('Error cargando el calendario:', error); notify('No pudimos abrir el calendario ahora. Inténtalo de nuevo en un momento.'); return; }
+  state.days = data || []; await loadDayProgress(); renderCalendar();
+}
+async function loadDayProgress() {
+  if (state.demo) return;
+  const { data } = await supabase.from('day_progress').select('day_id, opened_at, completed_at').eq('user_id', userId());
+  state.openedDays = new Set((data || []).map(row => row.day_id));
+}
+function canOpenDay(day) {
+  if (state.demo || isAdmin()) return true;
+  const now = new Date(); const dayDate = new Date(state.campaignYear, 11, day.day_number, 0, 0, 0);
+  return now >= dayDate && day.is_published !== false;
+}
+function renderCalendar() {
+  const grid = $('calendar-grid'); grid.innerHTML = '';
+  state.days.forEach(day => {
+    const open = canOpenDay(day); const done = state.openedDays.has(day.id);
+    const button = document.createElement('button'); button.className = `day-tile ${done?'completed':''} ${day.day_number>24?'new-year-tile':''}`; button.disabled = !open;
+    button.innerHTML = `<span class="tile-icon">${done?'✧':open?'❄':'•'}</span><span class="tile-number">${String(day.day_number).padStart(2,'0')}</span><span class="tile-label">${day.day_number<=24?'Navidad':'Año nuevo'}</span>`;
+    button.title = open ? day.title : 'Esta sorpresa te espera cuando llegue su día.';
+    button.addEventListener('click', () => openDay(day.day_number)); grid.appendChild(button);
+  });
+  const doneCount = state.openedDays.size;
+  $('progress-count').textContent = `${doneCount} / 31`;
+  $('progress-bar').style.width = `${Math.min(100, doneCount/31*100)}%`;
+  $('progress-caption').textContent = doneCount ? `Ya guardamos ${doneCount} pequeños momentos en nuestra historia.` : 'Cada puerta que abras será un detalle más para guardar en el corazón.';
+}
+
+async function openDay(dayNumber) {
+  const day = state.days.find(d => d.day_number === dayNumber); if (!day) return;
+  if (!canOpenDay(day)) { notify('Esta sorpresa está guardadita para ti. Vuelve cuando llegue su día. ✨'); return; }
+  state.selectedDay = dayNumber; state.selectedDayId = day.id;
+  if (!state.demo) {
+    await supabase.from('day_progress').upsert({ user_id:userId(), day_id:day.id, opened_at:new Date().toISOString() }, { onConflict:'user_id,day_id', ignoreDuplicates:false });
+    state.openedDays.add(day.id);
+  } else state.openedDays.add(day.id);
+  renderCalendar();
+  let content = [], challenges = [], activities = [];
+  if (state.demo) {
+    content = demoContentForDay(dayNumber); challenges = [demoChallenge(dayNumber)]; activities = dayNumber===30?[demoActivity()]:[];
+  } else {
+    const [{data:c},{data:q},{data:a}] = await Promise.all([
+      supabase.from('day_content').select('*').eq('day_id', day.id).order('sort_order'),
+      supabase.from('challenges').select('*').eq('day_id', day.id).order('sort_order'),
+      supabase.from('day_activities').select('*').eq('day_id', day.id).order('sort_order')
+    ]);
+    content = c || []; challenges = q || []; activities = a || [];
+  }
+  $('modal-kicker').textContent = `DÍA ${String(dayNumber).padStart(2,'0')} · ${dayNumber<=24?'UN DETALLE DE NAVIDAD':'UN SUEÑO PARA EL AÑO NUEVO'}`;
+  $('modal-day-title').textContent = day.title;
+  $('modal-day-intro').textContent = day.intro || day.subtitle || 'Preparé este momento con mucho cariño. Descúbrelo a tu ritmo.';
+  // La música ambiental pertenece a la sesión de acceso y continúa entre fechas.
+  await renderDayContent(content, challenges.length > 0 || activities.length > 0);
+  await renderChallenges(challenges);
+  await renderActivities(activities);
+  $('day-modal').classList.remove('hidden');
+}
+function demoContentForDay(dayNumber) {
+  const rows = [{id:'d-letter',content_type:'letter',title:'Una nota para este día',body:'Hay detalles pequeños que pueden iluminar un día entero. Gracias por estar en esta historia y por descubrir cada capítulo conmigo.'}];
+  if (dayNumber===24) rows.push({id:'d-video',content_type:'video',title:'La película de nuestros recuerdos',body:'Aquí podrás cargar tu video final o una recopilación de fotografías con música.'});
+  if (dayNumber===31) rows.push({id:'d-time',content_type:'note',title:'Nuestra cápsula del tiempo',body:'Guarda aquí los deseos y recuerdos que quieran volver a abrir el próximo 31 de diciembre.'});
+  return rows;
+}
+function demoChallenge(dayNumber) { return { id:`demo-challenge-${dayNumber}`, title:'La pista de hoy', prompt:dayNumber===3?'Tengo notas, pero no soy un cuaderno. Puedo acompañar un recuerdo sin decir una palabra. ¿Qué soy?':'No se puede tocar, pero puede volver a sentirse al mirar una fotografía. ¿Qué es?', hints:['Piensa en algo que guarda momentos.','Está relacionado con lo que vivimos juntos.'], difficulty:'Intermedia', demoAnswer:dayNumber===3?'una canción':'un recuerdo' }; }
+function demoActivity() { return { id:'demo-activity-12', title:'Nuestros 12 deseos', prompt:'Yo ya dejé mis doce deseos para ti y para nosotros. Léelos con calma; después será tu turno de compartir los tuyos, uno por cada mes que viene.', demoAdminAnswer:'Quiero que tengamos salud, paciencia, aventuras nuevas y muchos momentos sencillos que se conviertan en recuerdos.' }; }
+
+async function startLoginMusic({ newLogin = false } = {}) {
+  if (!supabase || state.demo || !userId()) return;
+
+  stopPlayer();
+  $('music-current-title').textContent = 'Buscando una melodía para ti…';
+  $('music-current-artist').textContent = 'Déjame encontrar una canción que acompañe este momento.';
+
+  let assignmentKey;
+  try {
+    assignmentKey = getMusicAssignmentKey({ newLogin });
+  } catch (error) {
+    console.error('No se pudo preparar la música:', error); notify('Nuestra melodía está tardando un poquito en llegar. Puedes volver a intentarlo.');
+    return;
+  }
+
+  const { data, error } = await supabase.rpc('assign_login_track', { p_assignment_key: assignmentKey });
+  if (error) {
+    $('music-current-title').textContent = 'Pronto tendremos una melodía para este momento';
+    $('music-current-artist').textContent = 'Por ahora, sigue descubriendo las pequeñas sorpresas que preparé para ti.';
+    console.error('Error al asignar música de inicio:', error);
+    return;
+  }
+
+  const track = Array.isArray(data) ? data[0] : data;
+  if (!track?.track_id) {
+    $('music-current-title').textContent = 'Una melodía está por llegar';
+    $('music-current-artist').textContent = 'Muy pronto habrá más canciones para acompañar nuestros recuerdos.';
+    return;
+  }
+
+  const { data: audioUrl, error: storageError } = await supabase.storage
+    .from('advent-audio')
+    .createSignedUrl(track.storage_path, 86400);
+  if (storageError || !audioUrl?.signedUrl) {
+    $('music-current-title').textContent = 'La melodía no pudo llegar esta vez';
+    $('music-current-artist').textContent = 'Prueba a volver a entrar o disfruta por ahora de las demás sorpresas.'; console.error('Error al cargar audio:', storageError);
+    return;
+  }
+
+  const audio = $('global-audio');
+  audio.src = audioUrl.signedUrl;
+  audio.loop = true;
+  audio.load();
+  $('dock-title').textContent = track.title;
+  $('dock-artist').textContent = track.artist || 'Una melodía para acompañarte';
+  $('music-current-title').textContent = track.title;
+  $('music-current-artist').textContent = `${track.artist || 'Una canción especial'} · Quédate un ratito con esta melodía`; 
+  $('audio-dock').classList.remove('hidden');
+  state.currentTrack = track;
+
+  // Intentamos iniciar al terminar el acceso. Algunos navegadores requieren
+  // una interacción adicional: los controles quedan visibles para reproducir.
+  try {
+    await audio.play();
+  } catch {
+    $('dock-artist').textContent = `${track.artist || 'Nuestra música'} · Toca reproducir y déjala acompañarte`;
+    notify('Tu canción está lista. Toca reproducir y deja que nos acompañe. ♡');
+  }
+}
+
+function stopPlayer() { const audio=$('global-audio'); audio.pause(); audio.loop = false; audio.removeAttribute('src'); audio.load(); $('audio-dock').classList.add('hidden'); state.currentTrack=null; }
+
+async function renderDayContent(content, hasOtherContent = false) {
+  const container = $('modal-day-content'); container.innerHTML='';
+  if (!content.length && !hasOtherContent && !isAdmin()) {
+    container.innerHTML = '<article class="content-card"><h4>Un detalle que estoy preparando para ti</h4><p>Quiero que cada sorpresa tenga algo especial. Esta todavía está tomando forma; vuelve pronto y la encontrarás esperándote. ♡</p></article>';
+    return;
+  }
+  for (const item of content) {
+    let media = '';
+    if (item.media_path && !state.demo) {
+      const bucket = item.content_type === 'audio' ? 'advent-audio' : 'advent-media';
+      const {data} = await supabase.storage.from(bucket).createSignedUrl(item.media_path, 3600);
+      if (data?.signedUrl) {
+        const url = esc(data.signedUrl);
+        if (item.content_type==='video') media=`<video controls preload="metadata" src="${url}"></video>`;
+        else if (item.content_type==='audio') media=`<audio controls src="${url}"></audio>`;
+        else media=`<img src="${url}" alt="${esc(item.title)}" loading="lazy">`;
+      }
+    }
+    container.insertAdjacentHTML('beforeend', `<article class="content-card"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`);
+  }
+}
+async function renderChallenges(challenges) {
+  const container = $('modal-challenges'); container.innerHTML='';
+  if (!challenges.length) return;
+  for (const challenge of challenges) {
+    const hints = Array.isArray(challenge.hints) ? challenge.hints : [];
+    const article = document.createElement('article'); article.className='challenge-card';
+    article.innerHTML = `<p class="eyebrow">UNA PISTA PARA DESCUBRIR</p><h4>${esc(challenge.title)}</h4><p>${esc(challenge.prompt)}</p><input class="challenge-answer" placeholder="Escribe lo que imaginas..." maxlength="300" ${isAdmin()?'disabled':''}><div class="challenge-actions"><button class="btn btn-gold challenge-submit" ${isAdmin()?'disabled':''}>Enviar mi respuesta</button><button class="btn btn-outline hint-button" ${isAdmin() || hints.length===0?'disabled':''}>Dame una pista</button></div><p class="hint-text"></p><p class="result-text" aria-live="polite"></p>`;
+    let hintIndex=0;
+    const hintButton=article.querySelector('.hint-button');
+    hintButton.addEventListener('click',()=>{ if(hintIndex<hints.length){article.querySelector('.hint-text').textContent=`Una ayudita ${hintIndex+1}: ${hints[hintIndex]}`;hintIndex++;if(hintIndex>=hints.length)hintButton.disabled=true;} });
+    article.querySelector('.challenge-submit').addEventListener('click',async()=>{
+      const answer=article.querySelector('.challenge-answer').value.trim(); const output=article.querySelector('.result-text');
+      if(!answer){output.textContent='Cuéntame qué crees que puede ser. ♡';return;}
+      if(state.demo){const normalized=answer.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const expected=String(challenge.demoAnswer||'recuerdo').normalize('NFD').replace(/[\u0300-\u036f]/g,'');const ok=normalized.includes(expected)||expected.includes(normalized);output.textContent=ok?'¡Lo descubriste! Me encanta cómo piensas. ✨':'Todavía no es esa… vuelve a mirar las pistas o pide una ayudita.';return;}
+      const {data,error}=await supabase.rpc('submit_challenge_answer',{p_challenge_id:challenge.id,p_answer:answer});
+      if(error){console.error('Error al comprobar acertijo:',error);output.textContent='No pudimos comprobarlo en este momento. Inténtalo otra vez, cariño.';return;}
+      output.textContent=data?.is_correct?'¡Lo encontraste! '+(data.explanation||'Una pieza más de nuestra historia acaba de aparecer. ✨'):'Todavía no es la respuesta… puedes intentarlo otra vez o pedirme una ayudita.';
+    });
+    container.appendChild(article);
+  }
+}
+async function renderActivities(activities) {
+  const container=$('modal-activities');container.innerHTML='';
+  if(!activities.length)return;
+  for(const activity of activities){
+    let responses=[];
+    if(state.demo){responses=[{id:'demo-ar',user_id:'demo-admin',answer:activity.demoAdminAnswer||'Quiero que este año nos regale salud, paciencia, aventuras y muchos momentos sencillos que se conviertan en recuerdos.',published_at:new Date().toISOString()}];}
+    else {const {data}=await supabase.from('activity_responses').select('id,user_id,answer,published_at,profiles(display_name,role)').eq('activity_id',activity.id);responses=data||[];}
+    const otherAnswer=responses.find(r=>r.user_id!==userId() && (isAdmin() || r.published_at));
+    const ownAnswer=responses.find(r=>r.user_id===userId());
+    const otherLabel=isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo';
+    const card=document.createElement('article');card.className='activity-card';
+    card.innerHTML=`<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>${esc(activity.title)}</h4><p>${esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')}</p>${otherAnswer?`<div class="shared-answer"><small>${otherLabel}</small><p>${esc(otherAnswer.answer)}</p></div>`:isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>'}${ownAnswer?`<div class="shared-answer"><small>Lo que compartiste</small><p>${esc(ownAnswer.answer)}</p></div>`:''}<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." ${ownAnswer?'':'required'}>${esc(ownAnswer?.answer||'')}</textarea></label><button class="btn btn-outline save-activity-response">${ownAnswer?'Editar mis palabras':'Compartir mi respuesta'}</button><p class="result-text" aria-live="polite"></p>`;
+    card.querySelector('.save-activity-response').addEventListener('click',async()=>{
+      const answer=card.querySelector('textarea').value.trim();const output=card.querySelector('.result-text');if(!answer){output.textContent='Escribe lo que sientes antes de compartirlo. ♡';return;}
+      if(state.demo){output.textContent='Tus palabras ya forman parte de este recuerdo. ♡';return;}
+      const {error}=await supabase.from('activity_responses').upsert({activity_id:activity.id,user_id:userId(),answer,published_at:isAdmin()?new Date().toISOString():null,updated_at:new Date().toISOString()},{onConflict:'activity_id,user_id'});
+      if(error){console.error('Error al guardar respuesta compartida:',error);output.textContent='No pudimos guardar tus palabras esta vez. Inténtalo nuevamente.';}else{output.textContent='Tus palabras quedaron guardadas con cariño. '+(isAdmin()?'Ya están listas para que ella las descubra.':'Podrás volver a leerlas cuando quieras. ♡');}
+    });
+    container.appendChild(card);
+  }
+}
+function closeDayModal(){ $('day-modal').classList.add('hidden'); }
+
+// Admin: calendar editor and content
+function populateAdminDaySelect(){ $('admin-day-select').innerHTML=state.days.map(d=>`<option value="${d.day_number}">Día ${String(d.day_number).padStart(2,'0')} · ${esc(d.title)}</option>`).join(''); $('admin-day-select').value=String(state.selectedDay||1); }
+async function fillAdminDay(){
+  const day=state.days.find(d=>d.day_number===state.selectedDay);if(!day)return;
+  $('admin-day-select').value=String(day.day_number);$('admin-day-title').value=day.title||'';$('admin-day-subtitle').value=day.subtitle||'';$('admin-day-intro').value=day.intro||'';$('admin-day-theme').value=day.day_theme|| (day.day_number>24?'new-year':'christmas');$('admin-day-published').checked=day.is_published!==false;
+  await loadAdminContentList();
+}
+async function saveCampaignYear(){
+  if(state.demo){notify('Modo demostración: conecta Supabase para guardar cambios.');return;}
+  const year=Number($('campaign-year-field').value);
+  if(!Number.isInteger(year)||year<2024||year>2100){setFeedback('campaign-year-feedback','Introduce un año válido entre 2024 y 2100.',true);return;}
+  const {error}=await supabase.from('app_settings').update({campaign_year:year,updated_at:new Date().toISOString()}).eq('id',true);
+  if(error){setFeedback('campaign-year-feedback',error.message,true);return;}
+  state.campaignYear=year;$('year-label').textContent=String(year);setFeedback('campaign-year-feedback','Año actualizado. Las puertas seguirán ese calendario.');await loadCalendar();
+}
+
+async function saveDay(){
+  if(state.demo){notify('Modo demostración: conecta Supabase para guardar cambios.');return;}
+  const row={day_number:state.selectedDay,title:$('admin-day-title').value.trim(),subtitle:$('admin-day-subtitle').value.trim(),intro:$('admin-day-intro').value.trim(),day_theme:$('admin-day-theme').value,is_published:$('admin-day-published').checked};
+  const {data,error}=await supabase.from('calendar_days').upsert(row,{onConflict:'day_number'}).select().single();
+  if(error){setFeedback('admin-day-feedback',error.message,true);return;}
+  state.days=state.days.map(d=>d.day_number===data.day_number?data:d);setFeedback('admin-day-feedback','Fecha guardada correctamente.');populateAdminDaySelect();renderCalendar();
+}
+async function uploadFile(bucket,file,folder){
+  if(!file)return null;
+  const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]/g,'-');const path=`${folder}/${crypto.randomUUID()}-${safeName}`;
+  const {error}=await supabase.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type||undefined});if(error)throw error;return path;
+}
+async function addDayContent(){
+  if(state.demo){notify('Modo demostración: el contenido se guardará cuando conectes Supabase.');return;}
+  const day=state.days.find(d=>d.day_number===state.selectedDay);if(!day?.id){setFeedback('content-feedback','Guarda primero la fecha.',true);return;}
+  const file=$('content-file').files[0];let media_path=null;
+  try{if(file)media_path=await uploadFile(file,file.type.startsWith('audio/')?'advent-audio':'advent-media',`days/${state.selectedDay}`);}catch(e){setFeedback('content-feedback',e.message,true);return;}
+  const payload={day_id:day.id,content_type:$('content-type').value,title:$('content-title').value.trim(),body:$('content-body').value.trim(),media_path,sort_order:Date.now()};
+  const {error}=await supabase.from('day_content').insert(payload);if(error){setFeedback('content-feedback',error.message,true);return;}
+  $('content-title').value='';$('content-body').value='';$('content-file').value='';setFeedback('content-feedback','Contenido agregado a la fecha.');await loadAdminContentList();
+}
+async function loadAdminContentList(){
+  const day=state.days.find(d=>d.day_number===state.selectedDay);if(!day)return;
+  if(state.demo){$('admin-content-list').innerHTML='<p class="admin-list-item">Los archivos y cartas se administrarán al conectar Supabase.</p>';return;}
+  const {data}=await supabase.from('day_content').select('id,title,content_type').eq('day_id',day.id).order('sort_order');
+  $('admin-content-list').innerHTML=(data||[]).map(item=>`<div class="admin-list-item"><strong>${esc(item.content_type)}</strong> · ${esc(item.title||'Sin título')}</div>`).join('')||'<p class="admin-list-item">Todavía no hay contenido en esta fecha.</p>';
+}
+async function addChallenge(){
+  if(state.demo){notify('Conecta Supabase para guardar acertijos.');return;}
+  const day=state.days.find(d=>d.day_number===state.selectedDay);if(!day?.id)return;
+  const accepted=$('challenge-answers').value.split('|').map(x=>x.trim()).filter(Boolean);
+  if(!accepted.length){setFeedback('challenge-feedback','Añade al menos una respuesta aceptada.',true);return;}
+  const hints=[$('challenge-hint1').value.trim(),$('challenge-hint2').value.trim()].filter(Boolean);
+  const {data:challenge,error}=await supabase.from('challenges').insert({day_id:day.id,title:$('challenge-title').value.trim(),prompt:$('challenge-prompt').value.trim(),hints,difficulty:$('challenge-difficulty').value,sort_order:Date.now()}).select().single();
+  if(error){setFeedback('challenge-feedback',error.message,true);return;}
+  const {error:solutionError}=await supabase.from('challenge_solutions').insert({challenge_id:challenge.id,accepted_answers:accepted,explanation:$('challenge-explanation').value.trim()});
+  if(solutionError){setFeedback('challenge-feedback','El acertijo se creó, pero hubo un problema al guardar la solución: '+solutionError.message,true);return;}
+  ['challenge-title','challenge-prompt','challenge-hint1','challenge-hint2','challenge-answers','challenge-explanation'].forEach(id=>$(id).value='');setFeedback('challenge-feedback','Acertijo y solución guardados. La solución solo podrá verla el administrador.');
+}
+async function uploadTrack(){
+  if(state.demo){notify('Conecta Supabase para subir canciones reales.');return;}
+  const file=$('track-file').files[0];if(!file){setFeedback('track-feedback','Selecciona un archivo de audio.',true);return;}
+  try{
+    const storage_path=await uploadFile('advent-audio',file,'library');let cover_path=null;const cover=$('track-cover').files[0];if(cover)cover_path=await uploadFile('advent-media',cover,'covers');
+    const {error}=await supabase.from('music_tracks').insert({title:$('track-title').value.trim()||file.name,artist:$('track-artist').value.trim(),storage_path,cover_path,active:true});
+    if(error){setFeedback('track-feedback',error.message,true);return;}
+    $('track-title').value='';$('track-artist').value='';$('track-file').value='';$('track-cover').value='';setFeedback('track-feedback','Canción agregada a la biblioteca.');await loadAdminTrackList();
+  }catch(error){setFeedback('track-feedback',error.message,true);}
+}
+async function loadAdminTrackList(){
+  if(state.demo){$('admin-track-list').innerHTML='<p class="admin-list-item">En el modo real aquí aparecerán tus canciones cargadas.</p>';return;}
+  const {data,error}=await supabase.from('music_tracks').select('id,title,artist,active').order('created_at',{ascending:false});
+  $('admin-track-list').innerHTML=error?`<p class="admin-list-item">${esc(error.message)}</p>`:(data||[]).map(t=>`<div class="admin-list-item"><strong>${esc(t.title)}</strong> · ${esc(t.artist||'Artista no indicado')} · ${t.active?'Activa':'Inactiva'} <button class="track-toggle btn btn-outline" data-id="${t.id}" data-active="${t.active}">${t.active?'Desactivar':'Activar'}</button></div>`).join('')||'<p class="admin-list-item">Todavía no has agregado canciones.</p>';
+  document.querySelectorAll('.track-toggle').forEach(b=>b.addEventListener('click',async()=>{const {error}=await supabase.from('music_tracks').update({active:b.dataset.active!=='true'}).eq('id',b.dataset.id);if(error)notify(error.message);else loadAdminTrackList();}));
+}
+async function addActivity(){
+  if(state.demo){notify('Conecta Supabase para publicar actividades compartidas.');return;}
+  const day=state.days.find(d=>d.day_number===state.selectedDay);if(!day?.id)return;
+  const {data:activity,error}=await supabase.from('day_activities').insert({day_id:day.id,title:$('activity-title').value.trim(),prompt:$('activity-prompt').value.trim(),sort_order:Date.now()}).select().single();
+  if(error){setFeedback('activity-feedback',error.message,true);return;}
+  const answer=$('activity-admin-answer').value.trim();
+  if(answer){const {error:answerError}=await supabase.from('activity_responses').upsert({activity_id:activity.id,user_id:userId(),answer,published_at:$('activity-publish').checked?new Date().toISOString():null,updated_at:new Date().toISOString()},{onConflict:'activity_id,user_id'});if(answerError){setFeedback('activity-feedback','Actividad creada, pero no se publicó tu respuesta: '+answerError.message,true);return;}}
+  $('activity-title').value='';$('activity-prompt').value='';$('activity-admin-answer').value='';setFeedback('activity-feedback','Actividad compartida creada. Tu pareja verá tu respuesta cuando esté publicada.');
+}
+async function loadAdminResponses(){
+  if(!isAdmin())return;
+  const box=$('admin-responses-list');if(state.demo){box.innerHTML='<div class="admin-list-item"><strong>Demostración</strong> · Cuando tu pareja responda actividades y acertijos, podrás revisar aquí sus respuestas e intentos.</div>';return;}
+  const [{data:answers},{data:attempts}]=await Promise.all([
+    supabase.from('activity_responses').select('answer,published_at,updated_at,profiles(display_name,role),day_activities(title)').order('updated_at',{ascending:false}).limit(50),
+    supabase.from('challenge_submissions').select('answer,is_correct,attempted_at,profiles(display_name),challenges(title)').order('attempted_at',{ascending:false}).limit(50)
+  ]);
+  let html='';(answers||[]).forEach(a=>{const who=a.profiles?.display_name||'Participante';html+=`<div class="admin-list-item"><strong>${esc(who)}</strong> · ${esc(a.day_activities?.title||'Actividad')}<p>${esc(a.answer)}</p></div>`;});
+  (attempts||[]).forEach(a=>{html+=`<div class="admin-list-item"><strong>${a.is_correct?'✓ Correcto':'Intento'}</strong> · ${esc(a.profiles?.display_name||'Participante')} · ${esc(a.challenges?.title||'Acertijo')}<p>${esc(a.answer)}</p></div>`;});
+  box.innerHTML=html||'<p class="admin-list-item">Todavía no hay respuestas registradas.</p>';
+}
+
+// Álbum compartido
+async function loadMemories(){
+  const grid=$('memories-grid');grid.innerHTML='';
+  if(state.demo){grid.innerHTML='<article class="memory-card"><p>“Los momentos más sencillos también pueden convertirse en nuestros recuerdos favoritos.”</p></article><article class="memory-card"><p>Este álbum se llenará con las fotografías que ambos compartan.</p></article>';return;}
+  const {data,error}=await supabase.from('shared_memories').select('id,caption,media_path,created_at,profiles(display_name)').order('created_at',{ascending:false});
+  if(error){console.error('Error cargando recuerdos:',error);grid.textContent='No pudimos abrir el álbum en este momento. Vuelve a intentarlo pronto.';return;}
+  for(const item of data||[]){let img='';if(item.media_path){const {data:link}=await supabase.storage.from('advent-media').createSignedUrl(item.media_path,3600);if(link?.signedUrl)img=`<img src="${esc(link.signedUrl)}" alt="Recuerdo" loading="lazy">`;}
+    grid.insertAdjacentHTML('beforeend',`<article class="memory-card">${img}<p>${esc(item.caption)}</p><span class="tiny-note">Un recuerdo de ${esc(item.profiles?.display_name||'ustedes')}</span></article>`);}
+  if(!data?.length)grid.innerHTML='<p class="muted">Aún nos esperan muchos recuerdos por guardar. Puedes empezar con una fotografía que te haga sonreír. ♡</p>';
+}
+async function addMemory(event){
+  event.preventDefault();const caption=$('memory-caption').value.trim();const file=$('memory-file').files[0];if(!caption){setFeedback('memory-feedback','Cuéntame unas palabras sobre este instante.',true);return;}
+  if(state.demo){setFeedback('memory-feedback','Este recuerdo ya forma parte de nuestro pequeño álbum. ♡');return;}
+  try{const media_path=file?await uploadFile('advent-media',file,'memories'):null;const {error}=await supabase.from('shared_memories').insert({user_id:userId(),caption,media_path});if(error){console.error('Error guardando recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar la fotografía esta vez. Inténtalo nuevamente.',true);return;}$('memory-caption').value='';$('memory-file').value='';setFeedback('memory-feedback','Este instante ya tiene un lugar en nuestro álbum. ♡');await loadMemories();}catch(error){console.error('Error guardando el recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar este instante ahora. Inténtalo una vez más.',true);}
+}
+async function loadMusicLibrary(){
+  const box=$('music-library');box.innerHTML='';
+  if(state.demo){box.innerHTML='<article class="music-item"><strong>Nuestras melodías</strong><span>Cada canción guarda un pedacito de nuestra historia.</span></article>';return;}
+  const {data,error}=await supabase.from('music_tracks').select('id,title,artist,cover_path,active').eq('active',true).order('title');
+  if(error){console.error('Error cargando biblioteca musical:',error);box.textContent='No pudimos abrir las canciones ahora. Vuelve a intentarlo más tarde.';return;}
+  box.innerHTML=(data||[]).map(t=>`<article class="music-item"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'Artista no indicado')}</span></article>`).join('')||'<p class="muted">Aún nos esperan melodías por compartir. Pronto habrá más canciones para acompañar nuestros recuerdos. ♡</p>';
+}
+
+// Inicialización: restaurar sesión si ya existe.
+(async function init(){
+  if(SUPABASE_READY){
+    document.querySelector('.login-divider')?.classList.add('hidden');
+    document.querySelector('.demo-actions')?.classList.add('hidden');
+    document.querySelector('.login-demo-note')?.classList.add('hidden');
+  }
+  if(!supabase) return;
+  const {data:{session}}=await supabase.auth.getSession();
+  if(session) await loadAuthenticatedUser(session, { newLogin: false });
+  supabase.auth.onAuthStateChange(async(_event,sessionNow)=>{
+    if(_event==='SIGNED_OUT' && !state.demo){state.session=null;state.profile=null;showScreen('welcome-screen');}
+  });
+})();

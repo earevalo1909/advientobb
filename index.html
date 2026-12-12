@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#172b25" />
+  <meta name="description" content="UN DICIEMBRE PARA TI: 31 días de recuerdos, música, enigmas y nuevos comienzos." />
+  <title>UN DICIEMBRE PARA TI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Great+Vibes&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <main id="app">
+    <!-- Puerta interactiva previa al inicio de sesión -->
+    <section id="welcome-screen" class="welcome-screen screen active">
+      <div class="welcome-shade"></div>
+      <div class="welcome-topline"><span>UNA EXPERIENCIA PARA DOS</span><span class="topline-mark">✦</span><span>DICIEMBRE · NAVIDAD · NOSOTROS</span></div>
+      <div class="welcome-content">
+        <p class="eyebrow">Hay historias que merecen 31 capítulos</p>
+        <h1>UN DICIEMBRE<br /><em>PARA TI</em></h1>
+        <p class="welcome-subtitle">Una pequeña sorpresa cada día.<br />Un recuerdo nuevo en nuestra historia.</p>
+        <div class="portal-instruction">
+          <span class="instruction-line"></span>
+          <span>Encuentra la estrella que guarda nuestra entrada</span>
+          <span class="instruction-line"></span>
+        </div>
+        <div class="star-hunt" aria-label="Encuentra la estrella especial">
+          <button class="star-choice star-a" data-star="1" aria-label="Estrella uno">✦</button>
+          <button class="star-choice star-b" data-star="2" aria-label="Estrella dos">✧</button>
+          <button class="star-choice star-c" data-star="3" aria-label="Estrella tres">✦</button>
+          <button class="star-choice star-d" data-star="4" aria-label="Estrella cuatro">✧</button>
+          <button class="star-choice star-e" data-star="5" aria-label="Estrella cinco">✦</button>
+        </div>
+        <p id="star-feedback" class="star-feedback" aria-live="polite">A veces, lo especial está donde menos lo esperamos.</p>
+        <button id="enter-portal-btn" class="btn btn-gold hidden">Abrir nuestra historia <span>→</span></button>
+      </div>
+      <div class="welcome-footer"><span>HECHO CON CARIÑO</span><span>✧</span><span>DEL 1 AL 31 DE DICIEMBRE</span></div>
+    </section>
+
+    <!-- Autenticación -->
+    <section id="login-screen" class="login-screen screen">
+      <div class="login-card glass-card">
+        <button id="back-to-welcome" class="back-link">← Volver a la entrada</button>
+        <div class="login-emblem">✧</div>
+        <p class="eyebrow">Un pequeño rincón hecho pensando en ti</p>
+        <h2>Qué bonito que estés aquí, <em>te estaba esperando</em></h2>
+        <p class="muted center">Escribe tus datos y entra a este pequeño mundo de canciones, recuerdos y detalles que preparé para ti.</p>
+        <form id="login-form" class="form-stack">
+          <label>Tu correo<input id="login-email" type="email" autocomplete="username" placeholder="El correo con el que te invité" required /></label>
+          <label>Tu contraseña<input id="login-password" type="password" autocomplete="current-password" placeholder="Tu llave para entrar" required /></label>
+          <button class="btn btn-gold full" type="submit">Entrar a nuestro rincón <span>✧</span></button>
+          <p id="login-feedback" class="form-feedback" aria-live="polite"></p>
+        </form>
+        <div class="login-divider hidden"><span>UNA PEQUEÑA VISTA</span></div>
+        <div class="demo-actions hidden">
+          <button id="demo-participant" class="btn btn-outline">Ver como ella</button>
+          <button id="demo-admin" class="btn btn-outline">Ver mi panel</button>
+        </div>
+        <p class="tiny-note login-demo-note hidden">Vista de prueba.</p>
+      </div>
+    </section>
+
+    <!-- App autenticada -->
+    <section id="app-screen" class="app-screen screen">
+      <header class="app-header">
+        <a class="brand-lockup" href="#top" aria-label="Inicio">
+          <span class="brand-sparkle">✦</span>
+          <span><strong>UN DICIEMBRE</strong><small>PARA TI</small></span>
+        </a>
+        <nav class="main-nav" aria-label="Navegación principal">
+          <button class="nav-item active" data-view="home-view">Calendario</button>
+          <button class="nav-item" data-view="memories-view">Recuerdos</button>
+          <button class="nav-item" data-view="music-view">Nuestra música</button>
+          <button class="nav-item admin-only hidden" data-view="admin-view">Administrar</button>
+        </nav>
+        <div class="header-user"><span id="user-role-label">Consuelo</span><button id="logout-btn" class="icon-button" title="Volver a la entrada" aria-label="Cerrar sesión">↗</button></div>
+      </header>
+
+      <div id="demo-banner" class="demo-banner hidden">MODO DEMOSTRACIÓN · Los datos son ilustrativos y no se guardan en Supabase.</div>
+
+      <section id="home-view" class="view active-view">
+        <div class="dashboard-hero">
+          <div class="hero-copy">
+            <p class="eyebrow">31 días · 31 pequeñas historias</p>
+            <h2 id="welcome-name">Qué alegría tenerte aquí, <em>Consuelo</em></h2>
+            <p>Cada palabra, cada melodía y cada pequeño misterio fue elegido pensando en ti. Gracias por ser parte de esta historia que quiero seguir escribiendo contigo.</p>
+            <div class="hero-meta"><span>✧</span><span id="today-label">DICIEMBRE</span><span>✧</span><span id="year-label">NUESTRO AÑO</span></div>
+          </div>
+          <div class="progress-card glass-card">
+            <div class="progress-top"><span>LOS MOMENTOS QUE VAMOS GUARDANDO</span><strong id="progress-count">0 / 31</strong></div>
+            <div class="progress-track"><span id="progress-bar"></span></div>
+            <p id="progress-caption">Cada puerta que abres guarda un instante más de esta historia nuestra.</p>
+            <div class="progress-sparkle">✧</div>
+          </div>
+        </div>
+
+        <div class="section-heading calendar-heading">
+          <div><p class="eyebrow">31 DETALLES PREPARADOS PARA TI</p><h3>Un diciembre lleno de <em>pequeñas sorpresas</em></h3></div>
+          <div class="chapter-pills"><span>01—24 · La magia de Navidad</span><span>25—31 · Lo que viene para nosotros</span></div>
+        </div>
+        <div class="calendar-layout">
+          <div id="calendar-grid" class="calendar-grid" aria-label="Calendario del 1 al 31 de diciembre"></div>
+          <aside class="calendar-legend">
+            <div><span class="legend-dot unlocked"></span> Una sorpresa te espera</div>
+            <div><span class="legend-dot locked"></span> Su momento llegará</div>
+            <div><span class="legend-dot completed"></span> Ya es un recuerdo nuestro</div>
+            <p>Cada puerta guarda un detalle pensado para ti. Algunas esperan su día; las que ya visitaste se quedarán para siempre como recuerdos nuestros.</p>
+            <div class="legend-ornament">❦</div>
+          </aside>
+        </div>
+
+        <div class="chapter-banner">
+          <div><p class="eyebrow">Y CUANDO LLEGUE EL FIN DE AÑO...</p><h3>Lo más bonito es que <em>seguimos nosotros</em></h3><p>Del 25 al 31 guardaremos gratitud, sueños, promesas y deseos para todo lo que todavía nos espera.</p></div>
+          <div class="chapter-stars">✦ ✧ ✦</div>
+        </div>
+      </section>
+
+      <section id="memories-view" class="view">
+        <div class="section-heading"><div><p class="eyebrow">ESOS INSTANTES QUE QUIERO CONSERVAR CONTIGO</p><h3>Nuestros <em>recuerdos</em></h3></div></div>
+        <div class="memory-intro glass-card"><span class="large-flower">✿</span><div><h4>Un rinconcito para volver a sonreír</h4><p>Aquí podremos guardar esas fotografías y momentos que merecen quedarse cerquita del corazón. Cada recuerdo que compartamos hará más nuestro este álbum.</p></div></div>
+        <div id="memories-grid" class="memories-grid"></div>
+        <form id="memory-form" class="glass-card memory-form">
+          <h4>Guardemos otro instante bonito</h4>
+          <div class="form-row"><label>Cuéntame qué recuerdas<input id="memory-caption" maxlength="180" placeholder="Aquel día en que no dejamos de reír..." required /></label><label>Elige una fotografía<input id="memory-file" type="file" accept="image/*" /></label></div>
+          <button class="btn btn-outline" type="submit">Guardar en nuestro álbum</button><p id="memory-feedback" class="form-feedback"></p>
+        </form>
+      </section>
+
+      <section id="music-view" class="view">
+        <div class="section-heading"><div><p class="eyebrow">HAY CANCIONES QUE SE PARECEN A NOSOTROS</p><h3>Nuestra <em>banda sonora</em></h3></div></div>
+        <div class="music-hero glass-card"><div class="record-art"><div class="record-center">✦</div></div><div><p class="eyebrow">UNA MELODÍA PARA ACOMPAÑARTE</p><h4 id="music-current-title">Una canción para ti</h4><p id="music-current-artist" class="muted">Al entrar a nuestro rincón, una melodía de nuestra biblioteca te dará la bienvenida y estará contigo mientras descubres cada detalle.</p><p class="tiny-note">Nuestra canción seguirá sonando mientras recorres el calendario, lees tus cartas y descubres cada sorpresa.</p></div></div>
+        <div id="music-library" class="music-library"></div>
+      </section>
+
+      <section id="admin-view" class="view admin-only hidden">
+        <div class="section-heading"><div><p class="eyebrow">SOLO PARA QUIEN PREPARA LAS SORPRESAS</p><h3>Tu panel de <em>administración</em></h3></div></div>
+        <div class="admin-tabs"><button class="admin-tab active" data-admin-panel="day-editor-panel">Días y contenido</button><button class="admin-tab" data-admin-panel="music-admin-panel">Biblioteca musical</button><button class="admin-tab" data-admin-panel="activity-admin-panel">Actividades compartidas</button><button class="admin-tab" data-admin-panel="responses-admin-panel">Respuestas</button></div>
+
+        <div id="day-editor-panel" class="admin-panel active-admin-panel">
+          <div class="glass-card admin-card campaign-settings"><h4>Configuración del calendario</h4><div class="form-row"><label>Año de la experiencia<input id="campaign-year-field" type="number" min="2024" max="2100" value="2026" /></label><div class="settings-action"><button id="save-campaign-year-btn" class="btn btn-outline">Guardar año</button><p id="campaign-year-feedback" class="form-feedback"></p></div></div><p class="tiny-note">La apertura de los días se calcula con la zona horaria America/Lima.</p></div>
+          <div class="admin-columns">
+            <div class="glass-card admin-card"><h4>Editar una fecha</h4><label>Seleccionar día<select id="admin-day-select"></select></label><label>Título<input id="admin-day-title" maxlength="100" /></label><label>Subtítulo<input id="admin-day-subtitle" maxlength="160" /></label><label>Mensaje de bienvenida<textarea id="admin-day-intro" rows="4"></textarea></label><label>Tipo de capítulo<select id="admin-day-theme"><option value="christmas">Navidad (1–24)</option><option value="new-year">Año nuevo (25–31)</option></select></label><label class="check-line"><input id="admin-day-published" type="checkbox" /> Publicar contenido del día</label><button id="save-day-btn" class="btn btn-gold full">Guardar fecha</button><p id="admin-day-feedback" class="form-feedback"></p></div>
+            <div class="glass-card admin-card"><h4>Añadir contenido a esta fecha</h4><label>Tipo<select id="content-type"><option value="letter">Carta (solo lectura)</option><option value="note">Mensaje especial</option><option value="memory">Recuerdo</option><option value="gallery">Galería / fotografía</option><option value="reward">Cupón o recompensa</option><option value="video">Video final</option></select></label><label>Título<input id="content-title" maxlength="120" placeholder="Una carta para ti..." /></label><label>Texto<textarea id="content-body" rows="5" placeholder="Escribe aquí el contenido que verá... "></textarea></label><label>Archivo opcional<input id="content-file" type="file" accept="image/*,audio/*,video/mp4,application/pdf" /></label><button id="add-content-btn" class="btn btn-outline full">Añadir al día seleccionado</button><p id="content-feedback" class="form-feedback"></p><div id="admin-content-list" class="admin-list"></div></div>
+          </div>
+          <div class="glass-card admin-card challenge-editor"><h4>Crear un acertijo</h4><div class="form-row"><label>Nombre del desafío<input id="challenge-title" placeholder="El mensaje entre las estrellas" /></label><label>Dificultad<select id="challenge-difficulty"><option>Intermedia</option><option>Fácil</option><option>Avanzada</option></select></label></div><label>Enunciado<textarea id="challenge-prompt" rows="3" placeholder="Escribe el misterio que tendrá que resolver... "></textarea></label><div class="form-row"><label>Pista 1<input id="challenge-hint1" /></label><label>Pista 2<input id="challenge-hint2" /></label></div><label>Respuestas aceptadas <small>(separa alternativas con | )</small><input id="challenge-answers" placeholder="estrella | la estrella" /></label><label>Explicación después de resolver<textarea id="challenge-explanation" rows="2"></textarea></label><button id="add-challenge-btn" class="btn btn-gold">Guardar acertijo para el día</button><p id="challenge-feedback" class="form-feedback"></p></div>
+        </div>
+
+        <div id="music-admin-panel" class="admin-panel">
+          <div class="glass-card admin-card"><h4>Tu biblioteca musical</h4><p class="muted">Sube tus canciones en MP3. Al iniciar sesión, el sistema elegirá una canción aleatoria para acompañar toda esa visita. No cambiará al abrir las fechas y no repetirá canciones hasta agotar las activas.</p><div class="form-row"><label>Nombre de la canción<input id="track-title" placeholder="Nuestra canción" /></label><label>Artista<input id="track-artist" placeholder="Nombre del artista" /></label></div><div class="form-row"><label>Archivo de audio (MP3)<input id="track-file" type="file" accept="audio/mpeg,audio/mp3,audio/*" /></label><label>Portada opcional<input id="track-cover" type="file" accept="image/*" /></label></div><button id="upload-track-btn" class="btn btn-gold">Agregar canción</button><p id="track-feedback" class="form-feedback"></p><div id="admin-track-list" class="admin-list"></div></div>
+        </div>
+
+        <div id="activity-admin-panel" class="admin-panel">
+          <div class="glass-card admin-card"><h4>Crear una actividad para responder entre ambos</h4><p class="muted">Tu pareja verá tu respuesta publicada y luego podrá escribir la suya. Esto es diferente de una carta: aquí ambos participan.</p><label>Pregunta o actividad<input id="activity-title" placeholder="¿Cuáles son nuestros 12 deseos?" /></label><label>Instrucciones<textarea id="activity-prompt" rows="3" placeholder="Comparte tus deseos para cada mes..."></textarea></label><label>Tu respuesta (la verá ella)<textarea id="activity-admin-answer" rows="5" placeholder="Escribe primero tu parte..." ></textarea></label><label>Publicar tu respuesta para que ella la vea <input id="activity-publish" type="checkbox" checked /></label><button id="add-activity-btn" class="btn btn-gold">Publicar actividad compartida</button><p id="activity-feedback" class="form-feedback"></p></div>
+        </div>
+
+        <div id="responses-admin-panel" class="admin-panel">
+          <div class="glass-card admin-card"><h4>Lo que ella ha respondido</h4><p class="muted">Las respuestas de las actividades compartidas y los intentos de los acertijos aparecen aquí.</p><button id="refresh-responses-btn" class="btn btn-outline">Actualizar respuestas</button><div id="admin-responses-list" class="admin-list"></div></div>
+        </div>
+      </section>
+
+      <footer class="app-footer"><span>CON TODO MI CARIÑO</span><span>✦</span><span>PARA TI, EN CADA DICIEMBRE</span></footer>
+    </section>
+  </main>
+
+  <!-- Reproductor persistente -->
+  <div id="audio-dock" class="audio-dock hidden">
+    <div class="dock-note">♫</div><div class="dock-track"><strong id="dock-title">Una canción para ti</strong><span id="dock-artist">Un abrazo hecho melodía</span></div>
+    <audio id="global-audio" preload="metadata" controls></audio>
+    <button id="dock-close" class="dock-close" aria-label="Ocultar reproductor" title="Ocultar música">×</button>
+  </div>
+
+  <!-- Modal de día -->
+  <div id="day-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-day-title">
+    <div class="day-modal-card"><button id="close-day-modal" class="modal-close" aria-label="Cerrar">×</button><div class="modal-kicker" id="modal-kicker">DÍA 01 · NAVIDAD</div><h2 id="modal-day-title">Una sorpresa para ti</h2><p id="modal-day-intro" class="modal-intro"></p><div id="modal-day-content" class="modal-content"></div><div id="modal-challenges" class="modal-challenges"></div><div id="modal-activities" class="modal-activities"></div></div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
