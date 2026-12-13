@@ -450,7 +450,8 @@ async function renderDayContent(content, hasOtherContent = false) {
         else media = `<img src="${url}" alt="${esc(item.title)}" loading="lazy" decoding="async">`;
       }
     }
-    return `<article class="content-card"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`;
+    const parchmentClass = item.content_type === 'letter' ? ' parchment-card' : '';
+    return `<article class="content-card${parchmentClass}"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`;
   }).join('');
 }
 async function renderChallenges(challenges) {
