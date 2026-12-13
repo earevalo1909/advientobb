@@ -463,6 +463,11 @@ async function renderActivities(activities) {
     const ownAnswer=responses.find(r=>r.user_id===userId());
     const otherLabel=isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo';
     const isBranchStory = activity.title.toLowerCase().includes('una historia que tú decides');
+    const isWordSearch = activity.title.toLowerCase().includes('sopa de letras');
+    const wordSearchWords = ['MUSEOS','MORAT','OFERTAS','HOTEL','ROCK','OREO','MEDICAL'];
+    const wordSearchMarkup = isWordSearch
+      ? '<section class="wordsearch-card"><p class="wordsearch-instructions">Toca las letras en orden, en horizontal o vertical. Si encuentras una palabra, quedará marcada.</p><div class="wordsearch-words">' + wordSearchWords.map(word => '<span class="wordsearch-word" data-word="' + word + '">' + word + '</span>').join('') + '</div><div class="wordsearch-grid" aria-label="Sopa de letras interactiva"></div><p class="wordsearch-feedback" aria-live="polite">Encuentra las siete palabras escondidas.</p></section>'
+      : '';
     const storyOptions = [
       {code:'A',label:'Una escapada improvisada',outcome:'La mañana empieza sin demasiados planes. Preparamos una pequeña mochila, elegimos un destino y dejamos que el camino nos sorprenda. Durante el viaje hacemos una parada para tomar algo rico, fotografiamos un paisaje y terminamos el día con la sensación de haber vivido una aventura solo nuestra.'},
       {code:'B',label:'Una tarde acogedora en casa',outcome:'Afuera puede hacer frío, pero nuestro refugio está listo. Elegimos una película, preparamos algo delicioso y nos acomodamos sin mirar el reloj. Entre bromas, abrazos y una conversación que se alarga, descubrimos que un día sencillo también puede convertirse en uno de nuestros favoritos.'},
@@ -472,7 +477,72 @@ async function renderActivities(activities) {
       ? '<div class="story-branch-picker"><p class="story-branch-title">Elige el camino de nuestra historia</p><div class="story-branch-options">' + storyOptions.map(option => '<button type="button" class="story-choice" data-choice="' + option.code + '"' + (isAdmin() ? ' disabled' : '') + '><strong>' + option.code + '</strong><span>' + esc(option.label) + '</span></button>').join('') + '</div><div class="story-outcome" aria-live="polite">Cuando elijas una opción, aquí aparecerá el siguiente capítulo.</div></div>'
       : '';
     const card=document.createElement('article');card.className='activity-card';
-    card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>Lo que compartiste</small><p>'+esc(ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
+    card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+wordSearchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>Lo que compartiste</small><p>'+esc(ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
+    if (isWordSearch) {
+      const size = 12;
+      const matrix = Array.from({length:size}, () => Array(size).fill(''));
+      const placements = [
+        {word:'MUSEOS',row:0,col:0,dr:0,dc:1},
+        {word:'MORAT',row:1,col:0,dr:1,dc:0},
+        {word:'OFERTAS',row:3,col:3,dr:0,dc:1},
+        {word:'HOTEL',row:6,col:0,dr:0,dc:1},
+        {word:'ROCK',row:8,col:5,dr:0,dc:1},
+        {word:'OREO',row:5,col:10,dr:1,dc:0},
+        {word:'MEDICAL',row:11,col:2,dr:0,dc:1}
+      ];
+      placements.forEach(item => [...item.word].forEach((letter,index) => { matrix[item.row+item.dr*index][item.col+item.dc*index]=letter; }));
+      const alphabet = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+      matrix.forEach(row => row.forEach((letter,index) => { if(!letter) row[index]=alphabet[Math.floor(Math.random()*alphabet.length)]; }));
+      const grid = card.querySelector('.wordsearch-grid');
+      grid.style.setProperty('--wordsearch-size', size);
+      grid.innerHTML = matrix.map((row,r) => row.map((letter,c) => '<button type="button" class="wordsearch-cell" data-row="'+r+'" data-col="'+c+'" aria-label="Fila '+(r+1)+', columna '+(c+1)+', letra '+letter+'">'+letter+'</button>').join('')).join('');
+      const selected = [];
+      const found = new Set();
+      const feedback = card.querySelector('.wordsearch-feedback');
+      const resetSelection = () => {
+        selected.forEach(cell => cell.button.classList.remove('wordsearch-selected'));
+        selected.length = 0;
+      };
+      grid.querySelectorAll('.wordsearch-cell').forEach(button => button.addEventListener('click', () => {
+        if(button.classList.contains('wordsearch-found')) return;
+        const cell = {row:Number(button.dataset.row),col:Number(button.dataset.col),letter:button.textContent,button};
+        if(selected.some(item => item.button===button)) return;
+        if(selected.length) {
+          const first=selected[0];
+          const dr=cell.row-first.row, dc=cell.col-first.col;
+          const directionValid=(dr===0 && dc!==0) || (dc===0 && dr!==0);
+          const stepRow=dr===0?0:Math.sign(dr), stepCol=dc===0?0:Math.sign(dc);
+          const expectedRow=first.row+stepRow*selected.length, expectedCol=first.col+stepCol*selected.length;
+          if(!directionValid || cell.row!==expectedRow || cell.col!==expectedCol) resetSelection();
+        }
+        selected.push(cell);
+        button.classList.add('wordsearch-selected');
+        const sequence=selected.map(item=>item.letter).join('');
+        const reverse=sequence.split('').reverse().join('');
+        const completed=wordSearchWords.find(word=>word===sequence || word===reverse);
+        if(completed) {
+          found.add(completed);
+          selected.forEach(item=>{item.button.classList.remove('wordsearch-selected');item.button.classList.add('wordsearch-found');});
+          const tag=card.querySelector('[data-word="'+completed+'"]');
+          if(tag) tag.classList.add('word-found');
+          selected.length=0;
+          feedback.textContent=found.size===wordSearchWords.length?'¡Encontraste las siete palabras! Guarda tu resultado y cuéntame cuál te hizo sonreír. ♡':'¡Encontraste '+completed+'! Ya llevas '+found.size+' de 7 palabras.';
+          card.querySelector('textarea').value='Encontré estas palabras: '+[...found].join(', ')+'.';
+        } else {
+          const possible=wordSearchWords.some(word=>word.startsWith(sequence)||word.endsWith(sequence));
+          if(!possible) {
+            const last=selected[selected.length-1];
+            resetSelection();
+            if(wordSearchWords.some(word=>word.startsWith(last.letter)||word.endsWith(last.letter))) {
+              selected.push(last);last.button.classList.add('wordsearch-selected');
+            }
+            feedback.textContent='Esa combinación no forma una palabra. Sigue buscando; puedes volver a intentarlo.';
+          } else {
+            feedback.textContent='Vas bien… continúa seleccionando las letras de esa palabra.';
+          }
+        }
+      }));
+    }
     if (isBranchStory) {
       const savedChoice = ownAnswer?.answer.match(/Elegí la opción ([ABC])/i)?.[1]?.toUpperCase();
       const showOutcome = (code) => {
