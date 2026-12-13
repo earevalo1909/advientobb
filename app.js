@@ -284,7 +284,9 @@ async function startLoginMusic({ newLogin = false } = {}) {
 
   const audio = $('global-audio');
   audio.src = audioUrl.signedUrl;
-  audio.loop = true;
+  audio.loop = false;
+  audio.onended = playNextLoginTrack;
+  rememberPlayedTrack(track.track_id);
   audio.load();
   $('dock-title').textContent = track.title;
   $('dock-artist').textContent = track.artist || 'Una melodía para acompañarte';
@@ -303,7 +305,72 @@ async function startLoginMusic({ newLogin = false } = {}) {
   }
 }
 
-function stopPlayer() { const audio=$('global-audio'); audio.pause(); audio.loop = false; audio.removeAttribute('src'); audio.load(); $('audio-dock').classList.add('hidden'); state.currentTrack=null; }
+const MUSIC_PLAYED_KEY_PREFIX = 'udpt-played-tracks:';
+function playedTracksKey() { return MUSIC_PLAYED_KEY_PREFIX + userId(); }
+function getPlayedTrackIds() {
+  try { return JSON.parse(sessionStorage.getItem(playedTracksKey()) || '[]'); }
+  catch { return []; }
+}
+function rememberPlayedTrack(trackId) {
+  if (!trackId) return;
+  const played = getPlayedTrackIds();
+  if (!played.includes(trackId)) played.push(trackId);
+  sessionStorage.setItem(playedTracksKey(), JSON.stringify(played));
+}
+async function playNextLoginTrack() {
+  if (!supabase || state.demo || !userId()) return;
+  const audio = $('global-audio');
+  const previousTrack = state.currentTrack;
+  try {
+    const { data: tracks, error } = await supabase.from('music_tracks')
+      .select('id,title,artist,storage_path,active')
+      .eq('active', true);
+    if (error) throw error;
+    const available = tracks || [];
+    if (!available.length) {
+      $('dock-title').textContent = 'Nuestra próxima melodía está por llegar';
+      $('dock-artist').textContent = 'No hay canciones activas en la biblioteca.';
+      return;
+    }
+
+    let played = getPlayedTrackIds();
+    let candidates = available.filter(track => !played.includes(track.id));
+    if (!candidates.length) {
+      // Al terminar toda la biblioteca, comienza una nueva vuelta sin repetir
+      // inmediatamente la última canción reproducida.
+      played = previousTrack?.track_id ? [previousTrack.track_id] : [];
+      sessionStorage.setItem(playedTracksKey(), JSON.stringify(played));
+      candidates = available.filter(track => !played.includes(track.id));
+    }
+    if (!candidates.length) candidates = available;
+
+    const next = candidates[Math.floor(Math.random() * candidates.length)];
+    const { data: signed, error: signedError } = await supabase.storage
+      .from('advent-audio').createSignedUrl(next.storage_path, 86400);
+    if (signedError || !signed?.signedUrl) throw signedError || new Error('No se pudo preparar la siguiente canción.');
+
+    state.currentTrack = { ...next, track_id: next.id };
+    rememberPlayedTrack(next.id);
+    audio.src = signed.signedUrl;
+    audio.loop = false;
+    audio.load();
+    $('dock-title').textContent = next.title;
+    $('dock-artist').textContent = next.artist || 'Una melodía para acompañarte';
+    $('music-current-title').textContent = next.title;
+    $('music-current-artist').textContent = `${next.artist || 'Una canción especial'} · La música continúa para nosotros ♡`;
+    try { await audio.play(); }
+    catch {
+      $('dock-artist').textContent = `${next.artist || 'Nuestra música'} · Toca reproducir para continuar`;
+      notify('La siguiente canción está lista. Toca reproducir para continuar. ♡');
+    }
+  } catch (error) {
+    console.error('No se pudo reproducir la siguiente canción:', error);
+    $('dock-artist').textContent = 'No pudimos cargar la siguiente canción. Puedes volver a reproducir.';
+    notify('No pudimos cargar la siguiente canción. ♡');
+  }
+}
+
+function stopPlayer() { const audio=$('global-audio'); audio.pause(); audio.onended = null; audio.loop = false; audio.removeAttribute('src'); audio.load(); $('audio-dock').classList.add('hidden'); state.currentTrack=null; }
 
 async function renderDayContent(content, hasOtherContent = false) {
   const container = $('modal-day-content'); container.innerHTML='';
