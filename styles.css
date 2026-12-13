@@ -512,3 +512,33 @@ body{background:#091b17}
 @media(prefers-reduced-motion:reduce){
   .snow-layer,.snow-layer::before,.snow-layer::after,.app-header::before{animation:none}
 }
+
+/* Encabezados de semana: calendario de lunes a domingo desde el 7 de diciembre. */
+.calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.calendar-weekday{
+  position:relative;z-index:1;text-align:center;
+  color:#f1d9a8;font:700 clamp(7px,.75vw,10px)/1.2 var(--sans);
+  letter-spacing:.06em;padding:0 1px 7px;
+  border-bottom:1px solid rgba(226,192,127,.3);
+}
+.calendar-empty{min-height:1px;pointer-events:none}
+@media(max-width:900px){
+  .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:9px 6px;padding:16px 10px 19px}
+  .day-tile{min-height:105px}
+}
+@media(max-width:600px){
+  .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:7px 4px;padding:13px 7px 16px}
+  .calendar-weekday{font-size:clamp(6px,1.45vw,8px);letter-spacing:-.035em;padding-bottom:6px}
+  .day-tile{min-height:82px;padding-bottom:12px}
+  .day-tile::before{left:1px;right:1px;bottom:13px}
+  .door-surface{inset:4px 4px 17px}
+  .door-hinge{left:2px;width:3px}
+  .tile-number{font-size:clamp(16px,4vw,22px)}
+  .tile-label{font-size:5px;letter-spacing:0}
+  .door-status{font-size:5px;letter-spacing:0}
+  .door-knob{width:5px;height:5px}
+}
+@media(max-width:370px){
+  .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .day-tile{min-height:72px}
+}
