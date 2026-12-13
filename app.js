@@ -246,6 +246,7 @@ function demoActivity() { return { id:'demo-activity-12', title:'Nuestros 12 des
 async function startLoginMusic({ newLogin = false } = {}) {
   if (!supabase || state.demo || !userId()) return;
 
+  if (newLogin) sessionStorage.removeItem(playedTracksKey());
   stopPlayer();
   $('music-current-title').textContent = 'Buscando una melodía para ti…';
   $('music-current-artist').textContent = 'Déjame encontrar una canción que acompañe este momento.';
