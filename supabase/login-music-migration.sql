@@ -165,6 +165,13 @@ create policy "project media authenticated read"
           join public.music_tracks t on t.id = a.track_id
           where a.user_id = auth.uid() and t.storage_path = storage.objects.name
         )
+        -- Permite avanzar por la biblioteca musical activa desde el reproductor.
+        -- El bucket sigue siendo privado y solo acceden integrantes autenticados.
+        or exists (
+          select 1
+          from public.music_tracks t
+          where t.storage_path = storage.objects.name and t.active = true
+        )
         or exists (
           select 1 from public.day_content dc
           where dc.media_path = storage.objects.name
