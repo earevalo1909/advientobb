@@ -608,3 +608,67 @@ body{background:#091b17}
   .story-branch-options { grid-template-columns: 1fr; }
   .story-choice { min-height: 0; flex-direction: row; align-items: center; }
 }
+
+
+/* Sopa de letras interactiva del día 15 */
+.wordsearch-card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(194,160,105,.32);
+  border-radius: 16px;
+  background: rgba(255,248,235,.045);
+}
+.wordsearch-instructions { margin: 0 0 .8rem; line-height: 1.55; }
+.wordsearch-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-bottom: .9rem;
+}
+.wordsearch-word {
+  padding: .3rem .55rem;
+  border: 1px solid rgba(194,160,105,.3);
+  border-radius: 999px;
+  font-size: .78rem;
+  letter-spacing: .06em;
+}
+.wordsearch-word.word-found {
+  color: #d9efcf;
+  border-color: rgba(130,180,115,.7);
+  background: rgba(95,145,80,.18);
+  text-decoration: line-through;
+}
+.wordsearch-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--wordsearch-size, 12), minmax(0,1fr));
+  gap: 3px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.wordsearch-cell {
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(194,160,105,.22);
+  border-radius: 5px;
+  color: inherit;
+  background: rgba(255,255,255,.07);
+  font: 600 clamp(.65rem, 2.5vw, .9rem)/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.wordsearch-cell.wordsearch-selected {
+  color: #2c2117;
+  border-color: #d7b779;
+  background: #d7b779;
+}
+.wordsearch-cell.wordsearch-found {
+  color: #19301b;
+  border-color: #9cc58d;
+  background: #b7d7a9;
+}
+.wordsearch-feedback {
+  min-height: 1.5em;
+  margin: .85rem 0 0;
+  color: var(--gold, #d7b779);
+  text-align: center;
+}
