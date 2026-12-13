@@ -719,3 +719,17 @@ body{background:#091b17}
   .content-card.parchment-card p{font-size:17px;line-height:1.82}
   .content-card.parchment-card::before{inset:8px}
 }
+
+
+/* Cuestionario de cuatro opciones para desbloquear los cupones */
+.coupon-quiz-card{border:1px solid rgba(205,168,105,.38);background:linear-gradient(145deg,rgba(35,48,57,.96),rgba(23,34,42,.98));}
+.coupon-quiz-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:20px 0 15px;}
+.coupon-quiz-option{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 15px;border:1px solid rgba(224,194,139,.32);border-radius:13px;background:rgba(255,255,255,.055);color:#f7edda;text-align:left;font:500 15px/1.4 var(--serif);cursor:pointer;transition:background .18s,border-color .18s,transform .18s;}
+.coupon-quiz-option span{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:50%;background:rgba(214,177,112,.16);color:#e7c78e;font:700 12px var(--sans);}
+.coupon-quiz-option:hover:not(:disabled){border-color:#d9b777;background:rgba(214,177,112,.13);transform:translateY(-1px);}
+.coupon-quiz-option.selected{border-color:#e1bd7b;background:rgba(214,177,112,.2);box-shadow:0 0 0 1px rgba(225,189,123,.2);}
+.coupon-quiz-option.correct{border-color:#8dbb91;background:rgba(91,145,99,.2);}
+.coupon-quiz-option:disabled{cursor:default;opacity:.82;}
+.coupon-quiz-submit{margin:3px 0 8px;}
+.coupon-quiz-card .result-text{margin-top:12px;color:#ead8b7;}
+@media(max-width:520px){.coupon-quiz-options{grid-template-columns:1fr;gap:9px}.coupon-quiz-option{min-height:52px;padding:11px 13px;}}
