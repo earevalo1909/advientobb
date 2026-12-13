@@ -114,6 +114,9 @@ async function loadAuthenticatedUser(session, { newLogin = false } = {}) {
   await enterApp({ newLogin });
 }
 async function enterApp({ newLogin = false } = {}) {
+  state.memoriesLoaded = false;
+  state.musicLibraryLoaded = false;
+  state.adminResponsesLoaded = false;
   showScreen('app-screen');
   $('demo-banner').classList.toggle('hidden', !state.demo);
   $('user-role-label').textContent = displayName();
