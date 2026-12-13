@@ -367,27 +367,17 @@ body{background:#091b17}
     repeating-linear-gradient(115deg,transparent 0 80px,rgba(255,255,255,.012) 81px 82px,transparent 83px 160px);
 }
 .snow-layer{
-  z-index:24;opacity:.9;
+  position:fixed;inset:-100% 0;z-index:24;opacity:.58;pointer-events:none;
   background-image:
-    radial-gradient(4px 4px at 18px 22px,rgba(255,255,255,.98) 45%,transparent 55%),
-    radial-gradient(3px 3px at 92px 68px,rgba(226,244,255,.95) 45%,transparent 58%),
-    radial-gradient(5px 5px at 168px 124px,rgba(255,255,255,.94) 45%,transparent 58%),
-    radial-gradient(2.5px 2.5px at 238px 31px,rgba(255,255,255,.9) 45%,transparent 58%),
-    radial-gradient(3.5px 3.5px at 285px 155px,rgba(220,239,255,.95) 45%,transparent 58%);
-  background-size:310px 210px;
-  animation:snowFall 13s linear infinite;
+    radial-gradient(3px 3px at 18px 22px,rgba(255,255,255,.9) 45%,transparent 58%),
+    radial-gradient(2px 2px at 112px 78px,rgba(226,244,255,.85) 45%,transparent 58%),
+    radial-gradient(3px 3px at 238px 151px,rgba(255,255,255,.88) 45%,transparent 58%);
+  background-size:320px 230px;
+  transform:translate3d(0,-8%,0);will-change:transform;
+  animation:snowFall 28s linear infinite;
 }
-.snow-layer::before,.snow-layer::after{
-  content:"";position:absolute;inset:-100% 0 0;pointer-events:none;
-  background-image:
-    radial-gradient(6px 6px at 35px 55px,rgba(255,255,255,.92) 42%,transparent 58%),
-    radial-gradient(7px 7px at 145px 115px,rgba(239,248,255,.9) 42%,transparent 58%),
-    radial-gradient(4px 4px at 245px 25px,rgba(255,255,255,.9) 42%,transparent 58%),
-    radial-gradient(5px 5px at 295px 175px,rgba(231,244,255,.9) 42%,transparent 58%);
-  background-size:330px 250px;animation:snowFall 19s linear infinite;
-}
-.snow-layer::after{opacity:.7;filter:blur(1px);background-size:420px 300px;animation-duration:27s;animation-delay:-9s}
-@keyframes snowFall{from{background-position:0 -240px}to{background-position:35px 100vh}}
+.snow-layer::before,.snow-layer::after{content:none}
+@keyframes snowFall{from{transform:translate3d(0,-8%,0)}to{transform:translate3d(0,8%,0)}}
 /* Guirnalda de luces cálidas sobre la navegación */
 .app-header{position:sticky;overflow:visible}
 .app-header::before{
@@ -405,14 +395,13 @@ body{background:#091b17}
     radial-gradient(ellipse 5px 8px at 76% 8px,#f7d58a 0 55%,transparent 70%),
     radial-gradient(ellipse 5px 8px at 84% 8px,#d76b5d 0 55%,transparent 70%),
     radial-gradient(ellipse 5px 8px at 92% 8px,#b6d7a8 0 55%,transparent 70%);
-  filter:drop-shadow(0 0 5px rgba(255,214,134,.65));
-  animation:lightsGlow 3s ease-in-out infinite alternate;
+  animation:lightsGlow 5s ease-in-out infinite alternate;
 }
 .app-header::after{
   content:"";position:absolute;left:0;right:0;top:0;height:7px;pointer-events:none;
   border-top:1px solid rgba(240,219,177,.45);border-radius:50%;
 }
-@keyframes lightsGlow{0%{opacity:.68;filter:brightness(.9) drop-shadow(0 0 3px rgba(255,214,134,.4))}100%{opacity:1;filter:brightness(1.25) drop-shadow(0 0 9px rgba(255,214,134,.85))}}
+@keyframes lightsGlow{0%{opacity:.72}100%{opacity:1}}
 /* Dos capítulos con identidad cromática distinta */
 .day-tile.christmas-door .door-surface{
   background:
@@ -671,4 +660,18 @@ body{background:#091b17}
   margin: .85rem 0 0;
   color: var(--gold, #d7b779);
   text-align: center;
+}
+
+
+/* Ajustes de rendimiento: conservan la estética y reducen trabajo gráfico en móviles. */
+@media(max-width:700px){
+  .glass-card,.app-header,.modal-backdrop,.audio-dock{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .glass-card{background:rgba(20,43,33,.94)}
+  .app-header{background:rgba(9,25,19,.96)}
+  .modal-backdrop{background:rgba(4,13,9,.9)}
+  .audio-dock{background:rgba(11,29,21,.98)}
+}
+@media(prefers-reduced-motion:reduce){
+  .snow-layer,.app-header::before,.star-choice{animation:none!important}
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
