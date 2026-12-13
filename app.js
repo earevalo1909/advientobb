@@ -462,8 +462,36 @@ async function renderActivities(activities) {
     const otherAnswer=responses.find(r=>r.user_id!==userId() && (isAdmin() || r.published_at));
     const ownAnswer=responses.find(r=>r.user_id===userId());
     const otherLabel=isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo';
+    const isBranchStory = activity.title.toLowerCase().includes('una historia que tú decides');
+    const storyOptions = [
+      {code:'A',label:'Una escapada improvisada',outcome:'La mañana empieza sin demasiados planes. Preparamos una pequeña mochila, elegimos un destino y dejamos que el camino nos sorprenda. Durante el viaje hacemos una parada para tomar algo rico, fotografiamos un paisaje y terminamos el día con la sensación de haber vivido una aventura solo nuestra.'},
+      {code:'B',label:'Una tarde acogedora en casa',outcome:'Afuera puede hacer frío, pero nuestro refugio está listo. Elegimos una película, preparamos algo delicioso y nos acomodamos sin mirar el reloj. Entre bromas, abrazos y una conversación que se alarga, descubrimos que un día sencillo también puede convertirse en uno de nuestros favoritos.'},
+      {code:'C',label:'Descubrir un lugar nuevo',outcome:'Salimos a caminar por un rincón que todavía no conocemos. Curioseamos, probamos algo diferente y encontramos un sitio que merece volver a visitar. No importa tanto el destino: lo bonito es descubrirlo juntos y sumar una nueva historia a nuestros recuerdos.'}
+    ];
+    const branchMarkup = isBranchStory
+      ? '<div class="story-branch-picker"><p class="story-branch-title">Elige el camino de nuestra historia</p><div class="story-branch-options">' + storyOptions.map(option => '<button type="button" class="story-choice" data-choice="' + option.code + '"' + (isAdmin() ? ' disabled' : '') + '><strong>' + option.code + '</strong><span>' + esc(option.label) + '</span></button>').join('') + '</div><div class="story-outcome" aria-live="polite">Cuando elijas una opción, aquí aparecerá el siguiente capítulo.</div></div>'
+      : '';
     const card=document.createElement('article');card.className='activity-card';
-    card.innerHTML=`<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>${esc(activity.title)}</h4><p>${esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')}</p>${otherAnswer?`<div class="shared-answer"><small>${otherLabel}</small><p>${esc(otherAnswer.answer)}</p></div>`:isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>'}${ownAnswer?`<div class="shared-answer"><small>Lo que compartiste</small><p>${esc(ownAnswer.answer)}</p></div>`:''}<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." ${ownAnswer?'':'required'}>${esc(ownAnswer?.answer||'')}</textarea></label><button class="btn btn-outline save-activity-response">${ownAnswer?'Editar mis palabras':'Compartir mi respuesta'}</button><p class="result-text" aria-live="polite"></p>`;
+    card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>Lo que compartiste</small><p>'+esc(ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
+    if (isBranchStory) {
+      const savedChoice = ownAnswer?.answer.match(/Elegí la opción ([ABC])/i)?.[1]?.toUpperCase();
+      const showOutcome = (code) => {
+        const option = storyOptions.find(item => item.code === code);
+        if (!option) return;
+        card.querySelectorAll('.story-choice').forEach(button => button.classList.toggle('selected', button.dataset.choice === code));
+        card.querySelector('.story-outcome').textContent = option.outcome;
+      };
+      card.querySelectorAll('.story-choice').forEach(button => button.addEventListener('click', () => {
+        if (isAdmin()) return;
+        const option = storyOptions.find(item => item.code === button.dataset.choice);
+        if (!option) return;
+        showOutcome(option.code);
+        const textarea = card.querySelector('textarea');
+        textarea.value = 'Elegí la opción ' + option.code + ': ' + option.label + '.\n\n' + option.outcome + '\n\nLo que más me gustaría de este plan es: ';
+        textarea.focus();
+      }));
+      if (savedChoice) showOutcome(savedChoice);
+    }
     card.querySelector('.save-activity-response').addEventListener('click',async()=>{
       const answer=card.querySelector('textarea').value.trim();const output=card.querySelector('.result-text');if(!answer){output.textContent='Escribe lo que sientes antes de compartirlo. ♡';return;}
       if(state.demo){output.textContent='Tus palabras ya forman parte de este recuerdo. ♡';return;}
