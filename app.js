@@ -169,7 +169,23 @@ function canOpenDay(day) {
 }
 function renderCalendar() {
   const grid = $('calendar-grid'); grid.innerHTML = '';
-  state.days.forEach(day => {
+  const weekdays = ['LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO','DOMINGO'];
+  weekdays.forEach(label => {
+    const heading = document.createElement('div');
+    heading.className = 'calendar-weekday';
+    heading.textContent = label;
+    grid.appendChild(heading);
+  });
+  // La experiencia comienza el 7 de diciembre. Se alinea según el día real
+  // de la semana del año configurado (en 2026, el 7 cae lunes).
+  const firstWeekday = (new Date(state.campaignYear, 11, 7).getDay() + 6) % 7;
+  for (let i = 0; i < firstWeekday; i++) {
+    const spacer = document.createElement('div');
+    spacer.className = 'calendar-empty';
+    spacer.setAttribute('aria-hidden', 'true');
+    grid.appendChild(spacer);
+  }
+  state.days.filter(day => day.day_number >= 7).forEach(day => {
     const open = canOpenDay(day);
     const done = state.openedDays.has(day.id);
     const button = document.createElement('button');
@@ -197,9 +213,10 @@ function renderCalendar() {
     button.addEventListener('click', () => openDay(day.day_number));
     grid.appendChild(button);
   });
-  const doneCount = state.openedDays.size;
-  $('progress-count').textContent = `${doneCount} / 31`;
-  $('progress-bar').style.width = `${Math.min(100, doneCount / 31 * 100)}%`;
+  const visibleDayIds = new Set(state.days.filter(day => day.day_number >= 7).map(day => day.id));
+  const doneCount = [...state.openedDays].filter(id => visibleDayIds.has(id)).length;
+  $('progress-count').textContent = `${doneCount} / 25`;
+  $('progress-bar').style.width = `${Math.min(100, doneCount / 25 * 100)}%`;
   $('progress-caption').textContent = doneCount
     ? `Ya guardamos ${doneCount} pequeños momentos en nuestra historia.`
     : 'Cada puertecita guarda un detalle que preparé pensando en ti.';
