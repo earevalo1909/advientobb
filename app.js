@@ -524,7 +524,7 @@ async function renderChallenges(challenges, { couponContent = [], couponUnlocked
     article.querySelector('.challenge-submit').addEventListener('click',async()=>{
       const answer=article.querySelector('.challenge-answer').value.trim(); const output=article.querySelector('.result-text');
       if(!answer){output.textContent='Cuéntame qué crees que puede ser. ♡';return;}
-      if(state.demo){const normalized=answer.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const expected=String(challenge.demoAnswer||'recuerdo').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const ok=normalized.includes(expected)||expected.includes(normalized);output.textContent=ok?'¡Lo descubriste! Me encanta cómo piensas. ✨':'Todavía no es esa… vuelve a mirar las pistas o pide una ayudita.';return;}
+      if(state.demo){const normalized=answer.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const expected=String(challenge.demoAnswer||'recuerdo').normalize('NFD').replace(/[\u0300-\u036f]/g,'');const ok=normalized.includes(expected)||expected.includes(normalized);output.textContent=ok?'¡Lo descubriste! Me encanta cómo piensas. ✨':'Todavía no es esa… vuelve a mirar las pistas o pide una ayudita.';return;}
       const {data,error}=await supabase.rpc('submit_challenge_answer',{p_challenge_id:challenge.id,p_answer:answer});
       if(error){console.error('Error al comprobar acertijo:',error);output.textContent='No pudimos comprobarlo en este momento. Inténtalo otra vez, cariño.';return;}
       output.textContent=data?.is_correct?'¡Lo encontraste! '+(data.explanation||'Una pieza más de nuestra historia acaba de aparecer. ✨'):'Todavía no es la respuesta… puedes intentarlo otra vez o pedirme una ayudita.';
