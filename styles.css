@@ -542,3 +542,69 @@ body{background:#091b17}
   .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
   .day-tile{min-height:72px}
 }
+
+
+/* Historia ramificada del día 27 */
+.story-branch-picker {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(194, 160, 105, .35);
+  border-radius: 18px;
+  background: rgba(255, 248, 235, .055);
+}
+.story-branch-title {
+  margin: 0 0 .85rem;
+  color: var(--gold, #d7b779);
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+}
+.story-branch-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+}
+.story-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .45rem;
+  min-height: 88px;
+  padding: .8rem;
+  border: 1px solid rgba(194, 160, 105, .35);
+  border-radius: 13px;
+  color: inherit;
+  background: rgba(255,255,255,.045);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.story-choice strong {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #342719;
+  background: var(--gold, #d7b779);
+}
+.story-choice:hover:not(:disabled),
+.story-choice.selected {
+  border-color: var(--gold, #d7b779);
+  background: rgba(194, 160, 105, .16);
+  transform: translateY(-2px);
+}
+.story-choice:disabled { cursor: default; opacity: .75; }
+.story-choice span { font-size: .9rem; line-height: 1.35; }
+.story-outcome {
+  margin-top: .85rem;
+  padding: .9rem 1rem;
+  border-left: 3px solid var(--gold, #d7b779);
+  border-radius: 0 10px 10px 0;
+  color: inherit;
+  background: rgba(255,255,255,.045);
+  line-height: 1.65;
+}
+@media (max-width: 620px) {
+  .story-branch-options { grid-template-columns: 1fr; }
+  .story-choice { min-height: 0; flex-direction: row; align-items: center; }
+}
