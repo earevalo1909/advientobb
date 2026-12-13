@@ -246,7 +246,7 @@ function demoActivity() { return { id:'demo-activity-12', title:'Nuestros 12 des
 async function startLoginMusic({ newLogin = false } = {}) {
   if (!supabase || state.demo || !userId()) return;
 
-  if (newLogin) sessionStorage.removeItem(playedTracksKey());
+  if (newLogin) sessionStorage.removeItem(playedPathsKey());
   stopPlayer();
   $('music-current-title').textContent = 'Buscando una melodía para ti…';
   $('music-current-artist').textContent = 'Déjame encontrar una canción que acompañe este momento.';
@@ -284,10 +284,11 @@ async function startLoginMusic({ newLogin = false } = {}) {
   }
 
   const audio = $('global-audio');
-  audio.src = audioUrl.signedUrl;
   audio.loop = false;
-  audio.onended = playNextLoginTrack;
-  rememberPlayedTrack(track.track_id);
+  audio.removeAttribute('loop');
+  audio.onended = () => { void playNextLoginTrack(); };
+  rememberPlayedPath(track.storage_path);
+  audio.src = audioUrl.signedUrl;
   audio.load();
   $('dock-title').textContent = track.title;
   $('dock-artist').textContent = track.artist || 'Una melodía para acompañarte';
@@ -306,44 +307,59 @@ async function startLoginMusic({ newLogin = false } = {}) {
   }
 }
 
-const MUSIC_PLAYED_KEY_PREFIX = 'udpt-played-tracks:';
-function playedTracksKey() { return MUSIC_PLAYED_KEY_PREFIX + userId(); }
-function getPlayedTrackIds() {
-  try { return JSON.parse(sessionStorage.getItem(playedTracksKey()) || '[]'); }
+const MUSIC_PLAYED_PATHS_KEY_PREFIX = 'udpt-played-paths:';
+let isAdvancingMusic = false;
+function playedPathsKey() { return MUSIC_PLAYED_PATHS_KEY_PREFIX + userId(); }
+function getPlayedPaths() {
+  try { return JSON.parse(sessionStorage.getItem(playedPathsKey()) || '[]'); }
   catch { return []; }
 }
-function rememberPlayedTrack(trackId) {
-  if (!trackId) return;
-  const played = getPlayedTrackIds();
-  if (!played.includes(trackId)) played.push(trackId);
-  sessionStorage.setItem(playedTracksKey(), JSON.stringify(played));
+function rememberPlayedPath(path) {
+  if (!path) return;
+  const played = getPlayedPaths();
+  if (!played.includes(path)) played.push(path);
+  sessionStorage.setItem(playedPathsKey(), JSON.stringify(played));
 }
 async function playNextLoginTrack() {
-  if (!supabase || state.demo || !userId()) return;
+  if (!supabase || state.demo || !userId() || isAdvancingMusic) return;
+  isAdvancingMusic = true;
   const audio = $('global-audio');
-  const previousTrack = state.currentTrack;
+  const previousPath = state.currentTrack?.storage_path || '';
   try {
-    const { data: tracks, error } = await supabase.from('music_tracks')
+    const { data, error } = await supabase.from('music_tracks')
       .select('id,title,artist,storage_path,active')
       .eq('active', true);
     if (error) throw error;
-    const available = tracks || [];
+
+    // Archivos duplicados en la biblioteca cuentan como una sola canción.
+    const byPath = new Map();
+    for (const track of (data || [])) {
+      if (track.storage_path && !byPath.has(track.storage_path)) byPath.set(track.storage_path, track);
+    }
+    const available = [...byPath.values()];
     if (!available.length) {
       $('dock-title').textContent = 'Nuestra próxima melodía está por llegar';
       $('dock-artist').textContent = 'No hay canciones activas en la biblioteca.';
+      audio.pause();
       return;
     }
 
-    let played = getPlayedTrackIds();
-    let candidates = available.filter(track => !played.includes(track.id));
+    let played = getPlayedPaths();
+    let candidates = available.filter(track =>
+      !played.includes(track.storage_path) && track.storage_path !== previousPath
+    );
     if (!candidates.length) {
-      // Al terminar toda la biblioteca, comienza una nueva vuelta sin repetir
-      // inmediatamente la última canción reproducida.
-      played = previousTrack?.track_id ? [previousTrack.track_id] : [];
-      sessionStorage.setItem(playedTracksKey(), JSON.stringify(played));
-      candidates = available.filter(track => !played.includes(track.id));
+      // Nueva vuelta, evitando repetir inmediatamente el último archivo.
+      played = previousPath ? [previousPath] : [];
+      sessionStorage.setItem(playedPathsKey(), JSON.stringify(played));
+      candidates = available.filter(track => track.storage_path !== previousPath);
     }
-    if (!candidates.length) candidates = available;
+    if (!candidates.length) {
+      audio.pause();
+      $('dock-title').textContent = 'Has escuchado todas nuestras melodías ♡';
+      $('dock-artist').textContent = 'Agrega otra canción a la biblioteca y la música continuará.';
+      return;
+    }
 
     const next = candidates[Math.floor(Math.random() * candidates.length)];
     const { data: signed, error: signedError } = await supabase.storage
@@ -351,9 +367,11 @@ async function playNextLoginTrack() {
     if (signedError || !signed?.signedUrl) throw signedError || new Error('No se pudo preparar la siguiente canción.');
 
     state.currentTrack = { ...next, track_id: next.id };
-    rememberPlayedTrack(next.id);
-    audio.src = signed.signedUrl;
+    rememberPlayedPath(next.storage_path);
     audio.loop = false;
+    audio.removeAttribute('loop');
+    audio.onended = () => { void playNextLoginTrack(); };
+    audio.src = signed.signedUrl;
     audio.load();
     $('dock-title').textContent = next.title;
     $('dock-artist').textContent = next.artist || 'Una melodía para acompañarte';
@@ -366,12 +384,14 @@ async function playNextLoginTrack() {
     }
   } catch (error) {
     console.error('No se pudo reproducir la siguiente canción:', error);
-    $('dock-artist').textContent = 'No pudimos cargar la siguiente canción. Puedes volver a reproducir.';
+    $('dock-artist').textContent = 'No pudimos cargar la siguiente canción. Revisa que la biblioteca tenga canciones activas.';
     notify('No pudimos cargar la siguiente canción. ♡');
+  } finally {
+    isAdvancingMusic = false;
   }
 }
 
-function stopPlayer() { const audio=$('global-audio'); audio.pause(); audio.onended = null; audio.loop = false; audio.removeAttribute('src'); audio.load(); $('audio-dock').classList.add('hidden'); state.currentTrack=null; }
+function stopPlayer() { const audio=$('global-audio'); audio.pause(); audio.onended = null; audio.loop = false; audio.removeAttribute('loop'); audio.removeAttribute('src'); audio.load(); $('audio-dock').classList.add('hidden'); state.currentTrack=null; }
 
 async function renderDayContent(content, hasOtherContent = false) {
   const container = $('modal-day-content'); container.innerHTML='';
