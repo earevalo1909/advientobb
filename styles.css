@@ -675,3 +675,47 @@ body{background:#091b17}
   .snow-layer,.app-header::before,.star-choice{animation:none!important}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* PERGAMINOS PRINCIPALES · lectura amplia y cómoda */
+.day-modal-card:has(.parchment-card){width:min(1000px,100%);max-height:93vh}
+.content-card.parchment-card{
+  width:100%;box-sizing:border-box;
+  padding:clamp(30px,5vw,58px) clamp(26px,6.2vw,76px);
+  min-height:320px;
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(255,255,255,.62),transparent 42%),
+    radial-gradient(ellipse at 92% 94%,rgba(139,99,48,.14),transparent 38%),
+    repeating-linear-gradient(0deg,rgba(116,83,48,.025) 0 1px,transparent 1px 5px),
+    linear-gradient(105deg,#e9d8b8 0%,#fbf1dc 18%,#f7ecd5 78%,#e6d2ae 100%);
+  border:1px solid rgba(126,88,47,.38);
+  box-shadow:0 14px 32px rgba(0,0,0,.24),inset 0 0 0 5px rgba(255,255,255,.12),inset 0 0 28px rgba(116,78,38,.13);
+}
+.content-card.parchment-card::before{
+  inset:13px;border:1px solid rgba(128,91,51,.28);
+}
+.content-card.parchment-card h4{
+  position:relative;margin:0 0 25px;padding-bottom:17px;
+  color:#75433a;text-align:center;
+  font:600 clamp(25px,3.2vw,34px)/1.2 var(--serif);
+}
+.content-card.parchment-card h4::after{
+  content:"❦";position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);
+  padding:0 14px;color:#9b7543;background:#f7ecd5;font-size:19px;
+}
+.content-card.parchment-card p{
+  position:relative;color:#433526;
+  font:400 clamp(17px,1.75vw,20px)/1.9 var(--serif);
+  letter-spacing:.012em;text-align:left;white-space:pre-wrap;
+}
+.content-card.parchment-card p::first-letter{
+  float:left;margin:.06em .12em 0 0;
+  color:#7b493c;font:600 3.1em/.82 var(--serif);
+}
+@media(max-width:600px){
+  .day-modal-card:has(.parchment-card){max-height:94vh;padding:22px 13px}
+  .content-card.parchment-card{padding:31px 23px;min-height:0}
+  .content-card.parchment-card h4{font-size:25px;margin-bottom:20px}
+  .content-card.parchment-card p{font-size:17px;line-height:1.82}
+  .content-card.parchment-card::before{inset:8px}
+}
