@@ -7,7 +7,8 @@ const supabase = SUPABASE_READY ? createClient(CFG.SUPABASE_URL, CFG.SUPABASE_AN
 const $ = (id) => document.getElementById(id);
 const state = {
   demo: false, demoRole: null, session: null, profile: null, campaignYear: Number(CFG.CAMPAIGN_YEAR) || new Date().getFullYear(),
-  days: [], selectedDay: 1, selectedDayId: null, openedDays: new Set(), currentTrack: null, toastTimer: null
+  days: [], selectedDay: 1, selectedDayId: null, openedDays: new Set(), currentTrack: null, toastTimer: null,
+  memoriesLoaded: false, musicLibraryLoaded: false, adminResponsesLoaded: false
 };
 
 const MUSIC_SESSION_KEY_PREFIX = 'udpt-login-music:';
@@ -123,10 +124,10 @@ async function enterApp({ newLogin = false } = {}) {
   if ($('campaign-year-field')) $('campaign-year-field').value = String(state.campaignYear);
   $('today-label').textContent = 'UN DICIEMBRE PARA RECORDAR';
   if (isAdmin()) activateView('admin-view'); else activateView('home-view');
-  // La música se asigna al entrar tras autenticar, nunca al abrir una fecha.
-  await Promise.all([loadCalendar(), startLoginMusic({ newLogin })]);
-  if (isAdmin()) { populateAdminDaySelect(); await fillAdminDay(); await loadAdminTrackList(); await loadAdminResponses(); }
-  else { await loadMemories(); await loadMusicLibrary(); }
+  // El calendario aparece primero; la música se prepara sin bloquear la navegación.
+  void startLoginMusic({ newLogin });
+  await loadCalendar();
+  if (isAdmin()) { populateAdminDaySelect(); await fillAdminDay(); }
 }
 async function loadSettings() {
   const { data } = await supabase.from('app_settings').select('campaign_year').eq('id', true).maybeSingle();
@@ -141,21 +142,29 @@ function activateView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active-view'));
   $(id)?.classList.add('active-view');
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === id));
-  if (id === 'responses-view' && isAdmin()) loadAdminResponses();
+  if (id === 'memories-view' && !state.memoriesLoaded) void loadMemories();
+  if (id === 'music-view' && !state.musicLibraryLoaded) void loadMusicLibrary();
+  if (id === 'responses-view' && isAdmin() && !state.adminResponsesLoaded) void loadAdminResponses();
 }
 function activateAdminPanel(id) {
   document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active-admin-panel'));
   document.querySelectorAll('.admin-tab').forEach(t => t.classList.toggle('active', t.dataset.adminPanel === id));
   $(id).classList.add('active-admin-panel');
-  if (id === 'music-admin-panel') loadAdminTrackList();
-  if (id === 'responses-admin-panel') loadAdminResponses();
+  if (id === 'music-admin-panel') void loadAdminTrackList();
+  if (id === 'responses-admin-panel' && !state.adminResponsesLoaded) void loadAdminResponses();
 }
 
 async function loadCalendar() {
   if (state.demo) { state.days = makeDemoDays(); renderCalendar(); return; }
-  const { data, error } = await supabase.from('calendar_days').select('*').order('day_number');
+  const [{ data, error }, { data: progress, error: progressError }] = await Promise.all([
+    supabase.from('calendar_days').select('*').order('day_number'),
+    supabase.from('day_progress').select('day_id, opened_at, completed_at').eq('user_id', userId())
+  ]);
   if (error) { console.error('Error cargando el calendario:', error); notify('No pudimos abrir el calendario ahora. Inténtalo de nuevo en un momento.'); return; }
-  state.days = data || []; await loadDayProgress(); renderCalendar();
+  if (progressError) console.error('Error cargando el progreso:', progressError);
+  state.days = data || [];
+  state.openedDays = new Set((progress || []).map(row => row.day_id));
+  renderCalendar();
 }
 async function loadDayProgress() {
   if (state.demo) return;
@@ -416,20 +425,30 @@ async function renderDayContent(content, hasOtherContent = false) {
     container.innerHTML = '<article class="content-card"><h4>Un detalle que estoy preparando para ti</h4><p>Quiero que cada sorpresa tenga algo especial. Esta todavía está tomando forma; vuelve pronto y la encontrarás esperándote. ♡</p></article>';
     return;
   }
-  for (const item of content) {
+  const signedMedia = new Map();
+  if (!state.demo) {
+    await Promise.all(['advent-media', 'advent-audio'].map(async bucket => {
+      const paths = [...new Set(content.filter(item => item.media_path && (item.content_type === 'audio' ? 'advent-audio' : 'advent-media') === bucket).map(item => item.media_path))];
+      if (!paths.length) return;
+      const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, 3600);
+      if (error) console.warn(`No se pudieron preparar algunos archivos de ${bucket}:`, error);
+      (data || []).forEach(file => { if (file.path && file.signedUrl) signedMedia.set(`${bucket}:${file.path}`, file.signedUrl); });
+    }));
+  }
+  container.innerHTML = content.map(item => {
     let media = '';
     if (item.media_path && !state.demo) {
       const bucket = item.content_type === 'audio' ? 'advent-audio' : 'advent-media';
-      const {data} = await supabase.storage.from(bucket).createSignedUrl(item.media_path, 3600);
-      if (data?.signedUrl) {
-        const url = esc(data.signedUrl);
-        if (item.content_type==='video') media=`<video controls preload="metadata" src="${url}"></video>`;
-        else if (item.content_type==='audio') media=`<audio controls src="${url}"></audio>`;
-        else media=`<img src="${url}" alt="${esc(item.title)}" loading="lazy">`;
+      const signedUrl = signedMedia.get(`${bucket}:${item.media_path}`);
+      if (signedUrl) {
+        const url = esc(signedUrl);
+        if (item.content_type === 'video') media = `<video controls preload="metadata" src="${url}"></video>`;
+        else if (item.content_type === 'audio') media = `<audio controls preload="none" src="${url}"></audio>`;
+        else media = `<img src="${url}" alt="${esc(item.title)}" loading="lazy" decoding="async">`;
       }
     }
-    container.insertAdjacentHTML('beforeend', `<article class="content-card"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`);
-  }
+    return `<article class="content-card"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`;
+  }).join('');
 }
 async function renderChallenges(challenges) {
   const container = $('modal-challenges'); container.innerHTML='';
@@ -655,7 +674,8 @@ async function addActivity(){
 }
 async function loadAdminResponses(){
   if(!isAdmin())return;
-  const box=$('admin-responses-list');if(state.demo){box.innerHTML='<div class="admin-list-item"><strong>Demostración</strong> · Cuando tu pareja responda actividades y acertijos, podrás revisar aquí sus respuestas e intentos.</div>';return;}
+  if(state.adminResponsesLoaded)return;
+  const box=$('admin-responses-list');if(state.demo){box.innerHTML='<div class="admin-list-item"><strong>Demostración</strong> · Cuando tu pareja responda actividades y acertijos, podrás revisar aquí sus respuestas e intentos.</div>';state.adminResponsesLoaded=true;return;}
   const [{data:answers},{data:attempts}]=await Promise.all([
     supabase.from('activity_responses').select('answer,published_at,updated_at,profiles(display_name,role),day_activities(title)').order('updated_at',{ascending:false}).limit(50),
     supabase.from('challenge_submissions').select('answer,is_correct,attempted_at,profiles(display_name),challenges(title)').order('attempted_at',{ascending:false}).limit(50)
@@ -663,6 +683,7 @@ async function loadAdminResponses(){
   let html='';(answers||[]).forEach(a=>{const who=a.profiles?.display_name||'Participante';html+=`<div class="admin-list-item"><strong>${esc(who)}</strong> · ${esc(a.day_activities?.title||'Actividad')}<p>${esc(a.answer)}</p></div>`;});
   (attempts||[]).forEach(a=>{html+=`<div class="admin-list-item"><strong>${a.is_correct?'✓ Correcto':'Intento'}</strong> · ${esc(a.profiles?.display_name||'Participante')} · ${esc(a.challenges?.title||'Acertijo')}<p>${esc(a.answer)}</p></div>`;});
   box.innerHTML=html||'<p class="admin-list-item">Todavía no hay respuestas registradas.</p>';
+  state.adminResponsesLoaded=true;
 }
 
 // Álbum compartido
@@ -672,7 +693,7 @@ function memoryCardMarkup(item, imageUrl = '') {
     : 'Para siempre';
   const author = item.profiles?.display_name || item.author || 'Nosotros';
   const photo = imageUrl
-    ? `<img src="${esc(imageUrl)}" alt="Fotografía de un recuerdo compartido" loading="lazy">`
+    ? `<img src="${esc(imageUrl)}" alt="Fotografía de un recuerdo compartido" loading="lazy" decoding="async">`
     : '<div class="memory-placeholder"><span>✧</span><small>Un instante para guardar</small></div>';
   return `<article class="memory-card ${imageUrl ? 'has-photo' : 'text-memory'}">
     <span class="memory-tape" aria-hidden="true"></span>
@@ -685,49 +706,50 @@ function memoryCardMarkup(item, imageUrl = '') {
   </article>`;
 }
 
-async function loadMemories(){
-  const grid = $('memories-grid');
-  grid.innerHTML = '';
+async function loadMemories({ force = false } = {}) {
+  if (state.memoriesLoaded && !force) return;
+  const grid = $('memories-grid'); grid.innerHTML = '';
   if (state.demo) {
     const examples = [
       { caption: '“Los momentos más sencillos también pueden convertirse en nuestros recuerdos favoritos.”', author: 'Eduardo y Consuelo' },
       { caption: 'Este álbum se llenará con esas fotografías que nos hacen volver a sonreír.', author: 'Nuestra historia' }
     ];
     grid.innerHTML = examples.map(item => memoryCardMarkup(item)).join('');
-    return;
+    state.memoriesLoaded = true; return;
   }
-  const { data, error } = await supabase
-    .from('shared_memories')
-    .select('id,caption,media_path,created_at,profiles(display_name)')
-    .order('created_at', { ascending: false });
+  const { data, error } = await supabase.from('shared_memories').select('id,caption,media_path,created_at,profiles(display_name)').order('created_at', { ascending: false });
   if (error) {
     console.error('Error cargando recuerdos:', error);
-    grid.innerHTML = '<p class="memory-empty-note">Nuestro álbum está tomando aire un momento. Vuelve a abrirlo dentro de poquito. ♡</p>';
-    return;
+    grid.innerHTML = '<p class="memory-empty-note">Nuestro álbum está tomando aire un momento. Vuelve a abrirlo dentro de poquito. ♡</p>'; return;
   }
-  for (const item of data || []) {
-    let imageUrl = '';
-    if (item.media_path) {
-      const { data: link } = await supabase.storage.from('advent-media').createSignedUrl(item.media_path, 3600);
-      if (link?.signedUrl) imageUrl = link.signedUrl;
-    }
-    grid.insertAdjacentHTML('beforeend', memoryCardMarkup(item, imageUrl));
+  const items = data || [];
+  const paths = [...new Set(items.map(item => item.media_path).filter(Boolean))];
+  const imageUrls = new Map();
+  if (paths.length) {
+    const { data: files, error: storageError } = await supabase.storage.from('advent-media').createSignedUrls(paths, 3600);
+    if (storageError) console.warn('No se pudieron preparar algunas fotografías:', storageError);
+    (files || []).forEach(file => { if (file.path && file.signedUrl) imageUrls.set(file.path, file.signedUrl); });
   }
-  if (!data?.length) {
-    grid.innerHTML = '<p class="memory-empty-note">Aún nos esperan muchas páginas bonitas. Empieza guardando una fotografía que te haga sonreír. ♡</p>';
-  }
+  grid.innerHTML = items.map(item => memoryCardMarkup(item, imageUrls.get(item.media_path) || '')).join('');
+  if (!items.length) grid.innerHTML = '<p class="memory-empty-note">Aún nos esperan muchas páginas bonitas. Empieza guardando una fotografía que te haga sonreír. ♡</p>';
+  state.memoriesLoaded = true;
 }
 async function addMemory(event){
   event.preventDefault();const caption=$('memory-caption').value.trim();const file=$('memory-file').files[0];if(!caption){setFeedback('memory-feedback','Cuéntame unas palabras sobre este instante.',true);return;}
   if(state.demo){setFeedback('memory-feedback','Este recuerdo ya forma parte de nuestro pequeño álbum. ♡');return;}
-  try{const media_path=file?await uploadFile('advent-media',file,'memories'):null;const {error}=await supabase.from('shared_memories').insert({user_id:userId(),caption,media_path});if(error){console.error('Error guardando recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar la fotografía esta vez. Inténtalo nuevamente.',true);return;}$('memory-caption').value='';$('memory-file').value='';setFeedback('memory-feedback','Este instante ya tiene un lugar en nuestro álbum. ♡');await loadMemories();}catch(error){console.error('Error guardando el recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar este instante ahora. Inténtalo una vez más.',true);}
+  try{const media_path=file?await uploadFile('advent-media',file,'memories'):null;const {error}=await supabase.from('shared_memories').insert({user_id:userId(),caption,media_path});if(error){console.error('Error guardando recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar la fotografía esta vez. Inténtalo nuevamente.',true);return;}$('memory-caption').value='';$('memory-file').value='';setFeedback('memory-feedback','Este instante ya tiene un lugar en nuestro álbum. ♡');await loadMemories({ force: true });}catch(error){console.error('Error guardando el recuerdo:',error);setFeedback('memory-feedback','No pudimos guardar este instante ahora. Inténtalo una vez más.',true);}
 }
-async function loadMusicLibrary(){
-  const box=$('music-library');box.innerHTML='';
-  if(state.demo){box.innerHTML='<article class="music-item"><strong>Nuestras melodías</strong><span>Cada canción guarda un pedacito de nuestra historia.</span></article>';return;}
-  const {data,error}=await supabase.from('music_tracks').select('id,title,artist,cover_path,active').eq('active',true).order('title');
-  if(error){console.error('Error cargando biblioteca musical:',error);box.textContent='No pudimos abrir las canciones ahora. Vuelve a intentarlo más tarde.';return;}
-  box.innerHTML=(data||[]).map(t=>`<article class="music-item"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'Artista no indicado')}</span></article>`).join('')||'<p class="muted">Aún nos esperan melodías por compartir. Pronto habrá más canciones para acompañar nuestros recuerdos. ♡</p>';
+async function loadMusicLibrary() {
+  if (state.musicLibraryLoaded) return;
+  const box = $('music-library'); box.innerHTML = '';
+  if (state.demo) {
+    box.innerHTML = '<article class="music-item"><strong>Nuestras melodías</strong><span>Cada canción guarda un pedacito de nuestra historia.</span></article>';
+    state.musicLibraryLoaded = true; return;
+  }
+  const { data, error } = await supabase.from('music_tracks').select('id,title,artist,cover_path,active').eq('active', true).order('title');
+  if (error) { console.error('Error cargando biblioteca musical:', error); box.textContent = 'No pudimos abrir las canciones ahora. Vuelve a intentarlo más tarde.'; return; }
+  box.innerHTML = (data || []).map(track => `<article class="music-item"><strong>${esc(track.title)}</strong><span>${esc(track.artist || 'Artista no indicado')}</span></article>`).join('') || '<p class="muted">Aún nos esperan melodías por compartir. Pronto habrá más canciones para acompañar nuestros recuerdos. ♡</p>';
+  state.musicLibraryLoaded = true;
 }
 
 // Inicialización: restaurar sesión si ya existe.
