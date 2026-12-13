@@ -257,9 +257,20 @@ async function openDay(dayNumber) {
   $('modal-kicker').textContent = `DÍA ${String(dayNumber).padStart(2,'0')} · ${dayNumber<=24?'UN DETALLE DE NAVIDAD':'UN SUEÑO PARA EL AÑO NUEVO'}`;
   $('modal-day-title').textContent = day.title;
   $('modal-day-intro').textContent = day.intro || day.subtitle || 'Preparé este momento con mucho cariño. Descúbrelo a tu ritmo.';
+  // Los cupones se mantienen ocultos hasta responder correctamente su pregunta.
+  const couponChallenge = challenges.find(item => item.title?.startsWith('Quiz del cupón'));
+  let couponUnlocked = isAdmin();
+  if (couponChallenge && !isAdmin() && !state.demo) {
+    const { data: solved, error: solvedError } = await supabase.from('challenge_submissions')
+      .select('id').eq('challenge_id', couponChallenge.id).eq('user_id', userId()).eq('is_correct', true).limit(1);
+    if (solvedError) console.warn('No se pudo consultar el desbloqueo del cupón:', solvedError);
+    couponUnlocked = Boolean(solved?.length);
+  }
+  const couponContent = couponChallenge ? content.filter(item => item.content_type === 'reward') : [];
+  const visibleContent = couponChallenge && !couponUnlocked ? content.filter(item => item.content_type !== 'reward') : content;
   // La música ambiental pertenece a la sesión de acceso y continúa entre fechas.
-  await renderDayContent(content, challenges.length > 0 || activities.length > 0);
-  await renderChallenges(challenges);
+  await renderDayContent(visibleContent, challenges.length > 0 || activities.length > 0);
+  await renderChallenges(challenges, { couponContent, couponUnlocked });
   await renderActivities(activities);
   $('day-modal').classList.remove('hidden');
 }
@@ -454,12 +465,58 @@ async function renderDayContent(content, hasOtherContent = false) {
     return `<article class="content-card${parchmentClass}"><h4>${esc(item.title || 'Un detalle para ti')}</h4><p>${esc(item.body || '')}</p>${media}</article>`;
   }).join('');
 }
-async function renderChallenges(challenges) {
+const COUPON_QUIZ_OPTIONS = {
+  8: ['9 de marzo', '11 de marzo', '11 de abril', '14 de febrero'],
+  11: ['Una pulsera', 'Un libro', 'Un ramo de flores', 'Una carta'],
+  14: ['Ica, Churín, Matucana', 'Matucana, Ica, Churín', 'Churín, Matucana, Ica', 'Churín, Ica, Matucana'],
+  16: ['1 hijo', '2 hijos', '3 hijos', '4 hijos'],
+  19: ['Your Name', 'El viaje de Chihiro', 'Demon Slayer', 'Naruto'],
+  21: ['Consueduardadas', 'Eduarduras', 'Consueaventuras', 'Locuras de amor'],
+  23: ['14 de febrero', '9 de marzo', '11 de marzo', '25 de diciembre']
+};
+async function renderChallenges(challenges, { couponContent = [], couponUnlocked = false } = {}) {
   const container = $('modal-challenges'); container.innerHTML='';
   if (!challenges.length) return;
   for (const challenge of challenges) {
     const hints = Array.isArray(challenge.hints) ? challenge.hints : [];
+    const couponDay = state.selectedDay;
+    const quizOptions = challenge.title?.startsWith('Quiz del cupón') ? COUPON_QUIZ_OPTIONS[couponDay] : null;
     const article = document.createElement('article'); article.className='challenge-card';
+    if (quizOptions) {
+      article.classList.add('coupon-quiz-card');
+      article.innerHTML = `<p class="eyebrow">UNA PREGUNTA PARA GANAR TU CUPÓN</p><h4>${esc(challenge.title)}</h4><p>${esc(challenge.prompt)}</p><div class="coupon-quiz-options">${quizOptions.map((option,index)=>`<button type="button" class="coupon-quiz-option" data-answer="${esc(option)}" ${isAdmin() || couponUnlocked ? 'disabled' : ''}><span>${String.fromCharCode(65+index)}</span>${esc(option)}</button>`).join('')}</div><p class="result-text" aria-live="polite">${couponUnlocked ? '¡Este cupón ya está desbloqueado! ❤️' : isAdmin() ? 'Vista de administrador: la pregunta está lista para Consuelo.' : 'Elige una respuesta para descubrir tu sorpresa. ♡'}</p>`;
+      let selectedAnswer = '';
+      article.querySelectorAll('.coupon-quiz-option').forEach(button => button.addEventListener('click', () => {
+        if (button.disabled) return;
+        selectedAnswer = button.dataset.answer;
+        article.querySelectorAll('.coupon-quiz-option').forEach(option => option.classList.toggle('selected', option === button));
+      }));
+      if (!isAdmin() && !couponUnlocked) {
+        const submit = document.createElement('button');
+        submit.type='button'; submit.className='btn btn-gold coupon-quiz-submit'; submit.textContent='Comprobar respuesta';
+        article.appendChild(submit);
+        submit.addEventListener('click', async () => {
+          const output=article.querySelector('.result-text');
+          if (!selectedAnswer) { output.textContent='Primero elige una de las cuatro opciones. ♡'; return; }
+          submit.disabled=true;
+          const {data,error}=await supabase.rpc('submit_challenge_answer',{p_challenge_id:challenge.id,p_answer:selectedAnswer});
+          submit.disabled=false;
+          if(error){console.error('Error al comprobar el cupón:',error);output.textContent='No pudimos comprobar tu respuesta. Inténtalo otra vez, cariño.';return;}
+          if(data?.is_correct){
+            output.textContent='¡Respuesta correcta! Tu cupón acaba de desbloquearse. ❤️';
+            article.querySelectorAll('.coupon-quiz-option').forEach(option=>{option.disabled=true;option.classList.toggle('correct',option.dataset.answer===selectedAnswer);});
+            submit.remove();
+            if(couponContent.length) await renderDayContent(couponContent,true);
+          } else {
+            output.textContent='Esa no era… prueba otra opción. ¡Tú puedes! ♡';
+            article.querySelectorAll('.coupon-quiz-option').forEach(option=>option.classList.remove('selected'));
+            selectedAnswer='';
+          }
+        });
+      }
+      container.appendChild(article);
+      continue;
+    }
     article.innerHTML = `<p class="eyebrow">UNA PISTA PARA DESCUBRIR</p><h4>${esc(challenge.title)}</h4><p>${esc(challenge.prompt)}</p><input class="challenge-answer" placeholder="Escribe lo que imaginas..." maxlength="300" ${isAdmin()?'disabled':''}><div class="challenge-actions"><button class="btn btn-gold challenge-submit" ${isAdmin()?'disabled':''}>Enviar mi respuesta</button><button class="btn btn-outline hint-button" ${isAdmin() || hints.length===0?'disabled':''}>Dame una pista</button></div><p class="hint-text"></p><p class="result-text" aria-live="polite"></p>`;
     let hintIndex=0;
     const hintButton=article.querySelector('.hint-button');
@@ -467,7 +524,7 @@ async function renderChallenges(challenges) {
     article.querySelector('.challenge-submit').addEventListener('click',async()=>{
       const answer=article.querySelector('.challenge-answer').value.trim(); const output=article.querySelector('.result-text');
       if(!answer){output.textContent='Cuéntame qué crees que puede ser. ♡';return;}
-      if(state.demo){const normalized=answer.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const expected=String(challenge.demoAnswer||'recuerdo').normalize('NFD').replace(/[\u0300-\u036f]/g,'');const ok=normalized.includes(expected)||expected.includes(normalized);output.textContent=ok?'¡Lo descubriste! Me encanta cómo piensas. ✨':'Todavía no es esa… vuelve a mirar las pistas o pide una ayudita.';return;}
+      if(state.demo){const normalized=answer.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const expected=String(challenge.demoAnswer||'recuerdo').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const ok=normalized.includes(expected)||expected.includes(normalized);output.textContent=ok?'¡Lo descubriste! Me encanta cómo piensas. ✨':'Todavía no es esa… vuelve a mirar las pistas o pide una ayudita.';return;}
       const {data,error}=await supabase.rpc('submit_challenge_answer',{p_challenge_id:challenge.id,p_answer:answer});
       if(error){console.error('Error al comprobar acertijo:',error);output.textContent='No pudimos comprobarlo en este momento. Inténtalo otra vez, cariño.';return;}
       output.textContent=data?.is_correct?'¡Lo encontraste! '+(data.explanation||'Una pieza más de nuestra historia acaba de aparecer. ✨'):'Todavía no es la respuesta… puedes intentarlo otra vez o pedirme una ayudita.';
