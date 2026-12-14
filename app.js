@@ -774,7 +774,7 @@ async function refreshMemoryImage(image) {
   image.dataset.retrying = 'true';
   const attempts = Number(image.dataset.retryCount || 0);
   try {
-    const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 3600);
+    const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 604800);
     if (!error && data?.signedUrl) {
       image.dataset.retryCount = String(attempts + 1);
       image.dataset.retrying = 'false';
@@ -838,7 +838,7 @@ async function loadMemories({ force = false } = {}) {
   // deje fotografías sin URL. Cada tarjeta conserva su propia ruta para reintentar.
   await Promise.all(items.filter(item => item.media_path).map(async item => {
     const { data: signed, error: signedError } = await supabase.storage
-      .from('advent-media').createSignedUrl(item.media_path, 3600);
+      .from('advent-media').createSignedUrl(item.media_path, 604800);
     if (signedError || !signed?.signedUrl) {
       console.warn('No se pudo preparar la fotografía:', item.media_path, signedError);
       return;
