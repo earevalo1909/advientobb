@@ -178,7 +178,9 @@
   <!-- Reproductor persistente -->
   <div id="audio-dock" class="audio-dock hidden">
     <div class="dock-note">♫</div><div class="dock-track"><strong id="dock-title">Una canción para ti</strong><span id="dock-artist">Un abrazo hecho melodía</span></div>
+    <button id="dock-previous" class="dock-skip" type="button" aria-label="Canción anterior" title="Canción anterior">⏮</button>
     <audio id="global-audio" preload="metadata" controls></audio>
+    <button id="dock-next" class="dock-skip" type="button" aria-label="Canción siguiente" title="Canción siguiente">⏭</button>
     <button id="dock-close" class="dock-close" aria-label="Ocultar reproductor" title="Ocultar música">×</button>
   </div>
 
@@ -188,6 +190,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261214-2"></script>
+  <script type="module" src="app.js?v=20261214-3"></script>
 </body>
 </html>
