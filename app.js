@@ -89,6 +89,8 @@ document.querySelectorAll('.admin-tab').forEach(button => button.addEventListene
 $('close-day-modal').addEventListener('click', closeDayModal);
 $('day-modal').addEventListener('click', (event) => { if (event.target === $('day-modal')) closeDayModal(); });
 $('dock-close').addEventListener('click', () => $('audio-dock').classList.add('hidden'));
+$('dock-previous').addEventListener('click', () => { void playAdjacentLoginTrack(-1); });
+$('dock-next').addEventListener('click', () => { void playAdjacentLoginTrack(1); });
 $('save-day-btn').addEventListener('click', saveDay);
 $('save-campaign-year-btn').addEventListener('click', saveCampaignYear);
 $('add-content-btn').addEventListener('click', addDayContent);
@@ -360,6 +362,43 @@ function rememberPlayedPath(path) {
   if (!played.includes(path)) played.push(path);
   sessionStorage.setItem(playedPathsKey(), JSON.stringify(played));
 }
+async function playAdjacentLoginTrack(direction) {
+  if (!supabase || state.demo || !userId() || isAdvancingMusic) return;
+  isAdvancingMusic = true;
+  const audio = $('global-audio');
+  try {
+    const { data, error } = await supabase.from('music_tracks')
+      .select('id,title,artist,storage_path,active').eq('active', true).order('title');
+    if (error) throw error;
+    const unique = [...new Map((data || []).filter(t => t.storage_path).map(t => [t.storage_path, t])).values()];
+    if (!unique.length) return;
+    const currentPath = state.currentTrack?.storage_path || '';
+    let index = unique.findIndex(t => t.storage_path === currentPath);
+    if (index < 0) index = direction > 0 ? -1 : 0;
+    const next = unique[(index + direction + unique.length) % unique.length];
+    const { data: signed, error: signError } = await supabase.storage
+      .from('advent-audio').createSignedUrl(next.storage_path, 86400);
+    if (signError || !signed?.signedUrl) throw signError || new Error('No se pudo preparar la canción.');
+    audio.pause();
+    audio.onended = () => { void playNextLoginTrack(); };
+    state.currentTrack = { ...next, track_id: next.id };
+    rememberPlayedPath(next.storage_path);
+    audio.src = signed.signedUrl;
+    audio.load();
+    $('dock-title').textContent = next.title;
+    $('dock-artist').textContent = next.artist || 'Una melodía para acompañarte';
+    $('music-current-title').textContent = next.title;
+    $('music-current-artist').textContent = next.artist || 'Una canción especial';
+    $('audio-dock').classList.remove('hidden');
+    await audio.play();
+  } catch (error) {
+    console.error('No se pudo cambiar de canción:', error);
+    notify('No pudimos cambiar de canción. Inténtalo nuevamente. ♡');
+  } finally {
+    isAdvancingMusic = false;
+  }
+}
+
 async function playNextLoginTrack() {
   if (!supabase || state.demo || !userId() || isAdvancingMusic) return;
   isAdvancingMusic = true;
