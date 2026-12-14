@@ -748,17 +748,14 @@ async function loadAdminResponses(){
 }
 
 // Álbum compartido
-function memoryCardMarkup(item, imageUrl = '') {
+function memoryCardMarkup(item) {
   const dateLabel = item.created_at
     ? new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short' }).format(new Date(item.created_at))
     : 'Para siempre';
   const author = item.profiles?.display_name || item.author || 'Nosotros';
-  const photo = imageUrl
-    ? `<img src="${esc(imageUrl)}" data-memory-path="${esc(item.media_path || '')}" alt="Fotografía de un recuerdo compartido" loading="lazy" decoding="async">`
-    : '<div class="memory-placeholder"><span>✧</span><small>Un instante para guardar</small></div>';
-  return `<article class="memory-card ${imageUrl ? 'has-photo' : 'text-memory'}">
+  return `<article class="memory-card ${item.media_path ? 'has-photo' : 'text-memory'}">
     <span class="memory-tape" aria-hidden="true"></span>
-    <div class="memory-photo">${photo}</div>
+    <div class="memory-photo"><div class="memory-placeholder"><span>✧</span><small>Revelando nuestro recuerdo…</small></div></div>
     <div class="memory-caption">
       <p>${esc(item.caption)}</p>
       <div class="memory-meta"><span>♡ ${esc(author)}</span><time>${esc(dateLabel)}</time></div>
@@ -767,52 +764,69 @@ function memoryCardMarkup(item, imageUrl = '') {
   </article>`;
 }
 
+function showMemoryPhotoFallback(holder, message = 'Fotografía temporalmente no disponible') {
+  const placeholder = document.createElement('div');
+  placeholder.className = 'memory-placeholder';
+  const symbol = document.createElement('span');
+  symbol.textContent = '✧';
+  const note = document.createElement('small');
+  note.textContent = message;
+  placeholder.append(symbol, note);
+  holder.replaceChildren(placeholder);
+}
+
 async function refreshMemoryImage(image) {
   if (!image || image.dataset.retrying === 'true') return;
   const path = image.dataset.memoryPath;
-  if (!path) return;
-  image.dataset.retrying = 'true';
+  const holder = image.closest('.memory-photo');
+  if (!path || !holder) return;
   const attempts = Number(image.dataset.retryCount || 0);
+  if (attempts >= 2) {
+    showMemoryPhotoFallback(holder);
+    return;
+  }
+  image.dataset.retrying = 'true';
   try {
     const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 604800);
-    if (!error && data?.signedUrl) {
-      image.dataset.retryCount = String(attempts + 1);
-      image.dataset.retrying = 'false';
-      image.src = data.signedUrl;
-      // Comprueba también fallos que ocurran inmediatamente por caché.
-      if (image.complete && image.naturalWidth === 0 && attempts < 1) {
-        image.dataset.retrying = 'false';
-        void refreshMemoryImage(image);
-      }
-      return;
-    }
-    throw error || new Error('Supabase no devolvió una URL válida.');
+    if (error || !data?.signedUrl) throw error || new Error('No se recibió un enlace válido.');
+    const replacement = document.createElement('img');
+    replacement.alt = 'Fotografía de un recuerdo compartido';
+    replacement.dataset.memoryPath = path;
+    replacement.dataset.retryCount = String(attempts + 1);
+    replacement.loading = 'eager';
+    replacement.decoding = 'async';
+    replacement.referrerPolicy = 'no-referrer';
+    replacement.addEventListener('error', () => { void refreshMemoryImage(replacement); }, { once: true });
+    replacement.src = data.signedUrl;
+    holder.replaceChildren(replacement);
   } catch (error) {
-    console.warn('No se pudo renovar la fotografía del recuerdo:', path, error);
-    image.dataset.retrying = 'false';
-    const placeholder = document.createElement('div');
-    placeholder.className = 'memory-placeholder';
-    placeholder.innerHTML = '<span>✧</span><small>Fotografía temporalmente no disponible</small>';
-    image.replaceWith(placeholder);
+    console.error('No se pudo recuperar la fotografía:', path, error);
+    showMemoryPhotoFallback(holder);
   }
 }
 
-function attachMemoryImageRecovery(grid) {
-  // Captura errores incluso si el navegador termina la carga antes de que
-  // podamos registrar el listener individual de cada imagen.
-  if (grid.dataset.memoryRecoveryBound !== 'true') {
-    grid.addEventListener('error', event => {
-      const image = event.target;
-      if (image instanceof HTMLImageElement && image.matches('img[data-memory-path]')) {
-        void refreshMemoryImage(image);
-      }
-    }, true);
-    grid.dataset.memoryRecoveryBound = 'true';
-  }
-  grid.querySelectorAll('img[data-memory-path]').forEach(image => {
-    if (image.complete && image.naturalWidth === 0) {
-      void refreshMemoryImage(image);
+function attachMemoryImageRecovery(grid, items, imageUrls) {
+  const cards = [...grid.querySelectorAll('.memory-card')];
+  items.forEach((item, index) => {
+    if (!item.media_path) return;
+    const holder = cards[index]?.querySelector('.memory-photo');
+    if (!holder) return;
+    const url = imageUrls.get(item.media_path);
+    if (!url) {
+      showMemoryPhotoFallback(holder);
+      return;
     }
+    const image = document.createElement('img');
+    image.alt = 'Fotografía de un recuerdo compartido';
+    image.dataset.memoryPath = item.media_path;
+    image.dataset.retryCount = '0';
+    image.loading = 'eager';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => { void refreshMemoryImage(image); }, { once: true });
+    // Asignar src como propiedad evita interpretar la URL firmada dentro de HTML.
+    image.src = url;
+    holder.replaceChildren(image);
   });
 }
 
@@ -845,8 +859,8 @@ async function loadMemories({ force = false } = {}) {
     }
     imageUrls.set(item.media_path, signed.signedUrl);
   }));
-  grid.innerHTML = items.map(item => memoryCardMarkup(item, imageUrls.get(item.media_path) || '')).join('');
-  attachMemoryImageRecovery(grid);
+  grid.innerHTML = items.map(item => memoryCardMarkup(item)).join('');
+  attachMemoryImageRecovery(grid, items, imageUrls);
   if (!items.length) grid.innerHTML = '<p class="memory-empty-note">Aún nos esperan muchas páginas bonitas. Empieza guardando una fotografía que te haga sonreír. ♡</p>';
   state.memoriesLoaded = true;
 }
