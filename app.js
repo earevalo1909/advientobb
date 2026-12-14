@@ -772,22 +772,47 @@ async function refreshMemoryImage(image) {
   const path = image.dataset.memoryPath;
   if (!path) return;
   image.dataset.retrying = 'true';
-  const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 3600);
-  if (!error && data?.signedUrl) {
-    image.src = data.signedUrl;
+  const attempts = Number(image.dataset.retryCount || 0);
+  try {
+    const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 3600);
+    if (!error && data?.signedUrl) {
+      image.dataset.retryCount = String(attempts + 1);
+      image.dataset.retrying = 'false';
+      image.src = data.signedUrl;
+      // Comprueba también fallos que ocurran inmediatamente por caché.
+      if (image.complete && image.naturalWidth === 0 && attempts < 1) {
+        image.dataset.retrying = 'false';
+        void refreshMemoryImage(image);
+      }
+      return;
+    }
+    throw error || new Error('Supabase no devolvió una URL válida.');
+  } catch (error) {
+    console.warn('No se pudo renovar la fotografía del recuerdo:', path, error);
     image.dataset.retrying = 'false';
-    return;
+    const placeholder = document.createElement('div');
+    placeholder.className = 'memory-placeholder';
+    placeholder.innerHTML = '<span>✧</span><small>Fotografía temporalmente no disponible</small>';
+    image.replaceWith(placeholder);
   }
-  console.warn('No se pudo renovar la fotografía del recuerdo:', path, error);
-  const placeholder = document.createElement('div');
-  placeholder.className = 'memory-placeholder';
-  placeholder.innerHTML = '<span>✧</span><small>Fotografía temporalmente no disponible</small>';
-  image.replaceWith(placeholder);
 }
 
 function attachMemoryImageRecovery(grid) {
+  // Captura errores incluso si el navegador termina la carga antes de que
+  // podamos registrar el listener individual de cada imagen.
+  if (grid.dataset.memoryRecoveryBound !== 'true') {
+    grid.addEventListener('error', event => {
+      const image = event.target;
+      if (image instanceof HTMLImageElement && image.matches('img[data-memory-path]')) {
+        void refreshMemoryImage(image);
+      }
+    }, true);
+    grid.dataset.memoryRecoveryBound = 'true';
+  }
   grid.querySelectorAll('img[data-memory-path]').forEach(image => {
-    image.addEventListener('error', () => { void refreshMemoryImage(image); }, { once: true });
+    if (image.complete && image.naturalWidth === 0) {
+      void refreshMemoryImage(image);
+    }
   });
 }
 
