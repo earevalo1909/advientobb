@@ -754,7 +754,7 @@ function memoryCardMarkup(item, imageUrl = '') {
     : 'Para siempre';
   const author = item.profiles?.display_name || item.author || 'Nosotros';
   const photo = imageUrl
-    ? `<img src="${esc(imageUrl)}" alt="Fotografía de un recuerdo compartido" loading="lazy" decoding="async">`
+    ? `<img src="${esc(imageUrl)}" data-memory-path="${esc(item.media_path || '')}" alt="Fotografía de un recuerdo compartido" loading="lazy" decoding="async">`
     : '<div class="memory-placeholder"><span>✧</span><small>Un instante para guardar</small></div>';
   return `<article class="memory-card ${imageUrl ? 'has-photo' : 'text-memory'}">
     <span class="memory-tape" aria-hidden="true"></span>
@@ -765,6 +765,30 @@ function memoryCardMarkup(item, imageUrl = '') {
     </div>
     <span class="memory-seal" aria-hidden="true">✦</span>
   </article>`;
+}
+
+async function refreshMemoryImage(image) {
+  if (!image || image.dataset.retrying === 'true') return;
+  const path = image.dataset.memoryPath;
+  if (!path) return;
+  image.dataset.retrying = 'true';
+  const { data, error } = await supabase.storage.from('advent-media').createSignedUrl(path, 3600);
+  if (!error && data?.signedUrl) {
+    image.src = data.signedUrl;
+    image.dataset.retrying = 'false';
+    return;
+  }
+  console.warn('No se pudo renovar la fotografía del recuerdo:', path, error);
+  const placeholder = document.createElement('div');
+  placeholder.className = 'memory-placeholder';
+  placeholder.innerHTML = '<span>✧</span><small>Fotografía temporalmente no disponible</small>';
+  image.replaceWith(placeholder);
+}
+
+function attachMemoryImageRecovery(grid) {
+  grid.querySelectorAll('img[data-memory-path]').forEach(image => {
+    image.addEventListener('error', () => { void refreshMemoryImage(image); }, { once: true });
+  });
 }
 
 async function loadMemories({ force = false } = {}) {
@@ -784,14 +808,20 @@ async function loadMemories({ force = false } = {}) {
     grid.innerHTML = '<p class="memory-empty-note">Nuestro álbum está tomando aire un momento. Vuelve a abrirlo dentro de poquito. ♡</p>'; return;
   }
   const items = data || [];
-  const paths = [...new Set(items.map(item => item.media_path).filter(Boolean))];
   const imageUrls = new Map();
-  if (paths.length) {
-    const { data: files, error: storageError } = await supabase.storage.from('advent-media').createSignedUrls(paths, 3600);
-    if (storageError) console.warn('No se pudieron preparar algunas fotografías:', storageError);
-    (files || []).forEach(file => { if (file.path && file.signedUrl) imageUrls.set(file.path, file.signedUrl); });
-  }
+  // Firmar cada archivo individualmente evita que un fallo parcial en el lote
+  // deje fotografías sin URL. Cada tarjeta conserva su propia ruta para reintentar.
+  await Promise.all(items.filter(item => item.media_path).map(async item => {
+    const { data: signed, error: signedError } = await supabase.storage
+      .from('advent-media').createSignedUrl(item.media_path, 3600);
+    if (signedError || !signed?.signedUrl) {
+      console.warn('No se pudo preparar la fotografía:', item.media_path, signedError);
+      return;
+    }
+    imageUrls.set(item.media_path, signed.signedUrl);
+  }));
   grid.innerHTML = items.map(item => memoryCardMarkup(item, imageUrls.get(item.media_path) || '')).join('');
+  attachMemoryImageRecovery(grid);
   if (!items.length) grid.innerHTML = '<p class="memory-empty-note">Aún nos esperan muchas páginas bonitas. Empieza guardando una fotografía que te haga sonreír. ♡</p>';
   state.memoriesLoaded = true;
 }
