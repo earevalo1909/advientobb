@@ -733,3 +733,31 @@ body{background:#091b17}
 .coupon-quiz-submit{margin:3px 0 8px;}
 .coupon-quiz-card .result-text{margin-top:12px;color:#ead8b7;}
 @media(max-width:520px){.coupon-quiz-options{grid-template-columns:1fr;gap:9px}.coupon-quiz-option{min-height:52px;padding:11px 13px;}}
+
+
+/* Día 15 · pupiletras y vale sorpresa, optimizado para móvil */
+.wordsearch-card{width:100%;box-sizing:border-box;padding:clamp(12px,3vw,20px);overflow:hidden}
+.wordsearch-card .wordsearch-instructions{max-width:58ch;margin:0 auto 14px;text-align:center}
+.wordsearch-words{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 auto 14px;max-width:560px}
+.wordsearch-word{display:flex;justify-content:center;align-items:center;min-width:0;padding:7px 4px;font-size:clamp(.65rem,2.4vw,.8rem);text-align:center;letter-spacing:.035em;overflow-wrap:anywhere}
+.wordsearch-grid{width:min(100%,520px);max-width:520px;gap:clamp(2px,.55vw,4px);touch-action:manipulation}
+.wordsearch-cell{border-radius:4px;font-size:clamp(.62rem,2.7vw,.9rem);font-weight:700;aspect-ratio:1;min-height:0}
+.wordsearch-feedback{padding:8px 5px;line-height:1.45}
+.activity-card .activity-response-label{display:block;margin-top:16px}
+.activity-card .activity-response-label textarea{width:100%;box-sizing:border-box;min-height:88px;resize:vertical}
+.activity-card .save-activity-response{width:100%;margin-top:10px}
+.activity-card .shared-answer{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .day-modal-card{width:calc(100% - 14px);max-height:94dvh;padding:18px 12px;overflow-y:auto}
+ .modal-content,.activity-card{min-width:0}
+ .activity-card{padding:16px 13px;border-radius:15px}
+ .activity-card h4{font-size:1.35rem;line-height:1.2}
+ .activity-card>p{line-height:1.55}
+ .wordsearch-card{padding:11px 8px;border-radius:13px}
+ .wordsearch-words{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .wordsearch-word{font-size:.7rem;padding:7px 3px}
+ .wordsearch-grid{width:100%;gap:2px}
+ .wordsearch-cell{padding:0;border-radius:3px;font-size:clamp(.58rem,4vw,.78rem);line-height:1;min-width:0}
+ .activity-card .save-activity-response{min-height:46px}
+}
+@media(max-width:360px){.day-modal-card{padding:15px 9px}.wordsearch-cell{font-size:.58rem}.wordsearch-words{gap:5px}}
