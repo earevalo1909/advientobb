@@ -580,9 +580,9 @@ async function renderActivities(activities) {
     else {const {data}=await supabase.from('activity_responses').select('id,user_id,answer,published_at,profiles(display_name,role)').eq('activity_id',activity.id);responses=data||[];}
     const otherAnswer=responses.find(r=>r.user_id!==userId() && (isAdmin() || r.published_at));
     const ownAnswer=responses.find(r=>r.user_id===userId());
-    const otherLabel=isWordSearch&&isAdmin()?'El vale libre que Consuelo te dejó':(isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo');
     const isBranchStory = activity.title.toLowerCase().includes('una historia que tú decides');
     const isWordSearch = activity.title.toLowerCase().includes('sopa de letras');
+    const otherLabel=isWordSearch&&isAdmin()?'El vale libre que Consuelo te dejó':(isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo');
     const wordSearchWords = ['MUSEOS','MORAT','OFERTAS','HOTEL','ROCK','OREO','MEDICAL','AMOR','RULITOS','CAPIBARA','PLAYA','HELADO','PELICULAS'];
     const wordSearchMarkup = isWordSearch
       ? '<section class="wordsearch-card"><p class="wordsearch-instructions">Toca las letras en orden, en horizontal o vertical. Si encuentras una palabra, quedará marcada.</p><div class="wordsearch-words">' + wordSearchWords.map(word => '<span class="wordsearch-word" data-word="' + word + '">' + word + '</span>').join('') + '</div><div class="wordsearch-grid" aria-label="Sopa de letras interactiva"></div><p class="wordsearch-feedback" aria-live="polite">Encuentra las siete palabras escondidas.</p></section>'
@@ -596,7 +596,7 @@ async function renderActivities(activities) {
       ? '<div class="story-branch-picker"><p class="story-branch-title">Elige el camino de nuestra historia</p><div class="story-branch-options">' + storyOptions.map(option => '<button type="button" class="story-choice" data-choice="' + option.code + '"' + (isAdmin() ? ' disabled' : '') + '><strong>' + option.code + '</strong><span>' + esc(option.label) + '</span></button>').join('') + '</div><div class="story-outcome" aria-live="polite">Cuando elijas una opción, aquí aparecerá el siguiente capítulo.</div></div>'
       : '';
     const card=document.createElement('article');card.className='activity-card';
-    card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+wordSearchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>Lo que compartiste</small><p>'+esc(ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
+    card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+wordSearchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>'+(isWordSearch&&ownAnswer.answer.startsWith('VALE LIBRE PARA EDUARDO\\n')?'Tu vale sorpresa':'Lo que compartiste')+'</small><p>'+esc(isWordSearch?ownAnswer.answer.replace(/^VALE LIBRE PARA EDUARDO\\n?/,''):ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
     if (isWordSearch) {
       const size=13;
       const matrix=Array.from({length:size},()=>Array(size).fill(''));
@@ -623,7 +623,7 @@ async function renderActivities(activities) {
       const responseLabel=card.querySelector('.activity-response-label'),saveButton=card.querySelector('.save-activity-response');
       const resultText=card.querySelector('.result-text'),textarea=responseLabel.querySelector('textarea');
       const savedVoucher=ownAnswer?.answer?.startsWith('VALE LIBRE PARA EDUARDO\n');
-      responseLabel.classList.toggle('hidden',!savedVoucher);
+      responseLabel.classList.add('hidden');
       saveButton.classList.toggle('hidden',!savedVoucher);
       if(savedVoucher){
         textarea.value=ownAnswer.answer.replace(/^VALE LIBRE PARA EDUARDO\n?/,'');
