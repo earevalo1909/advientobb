@@ -601,7 +601,7 @@ async function renderActivities(activities) {
       const size=13;
       const matrix=Array.from({length:size},()=>Array(size).fill(''));
       const placements=[
-        {word:'MUSEOS',row:0,col:0,dr:0,dc:1},{word:'MORAT',row:0,col:8,dr:1,dc:0},
+        {word:'MUSEOS',row:0,col:0,dr:0,dc:1},{word:'MORAT',row:0,col:9,dr:1,dc:0},
         {word:'OFERTAS',row:2,col:0,dr:0,dc:1},{word:'HOTEL',row:4,col:10,dr:1,dc:0},
         {word:'ROCK',row:6,col:0,dr:0,dc:1},{word:'OREO',row:6,col:9,dr:1,dc:0},
         {word:'MEDICAL',row:8,col:0,dr:0,dc:1},{word:'AMOR',row:10,col:0,dr:0,dc:1},
