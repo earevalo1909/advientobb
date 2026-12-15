@@ -580,10 +580,10 @@ async function renderActivities(activities) {
     else {const {data}=await supabase.from('activity_responses').select('id,user_id,answer,published_at,profiles(display_name,role)').eq('activity_id',activity.id);responses=data||[];}
     const otherAnswer=responses.find(r=>r.user_id!==userId() && (isAdmin() || r.published_at));
     const ownAnswer=responses.find(r=>r.user_id===userId());
-    const otherLabel=isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo';
+    const otherLabel=isWordSearch&&isAdmin()?'El vale libre que Consuelo te dejó':(isAdmin()?'Las palabras de Consuelo para ti':'Lo que Eduardo quiere compartir contigo');
     const isBranchStory = activity.title.toLowerCase().includes('una historia que tú decides');
     const isWordSearch = activity.title.toLowerCase().includes('sopa de letras');
-    const wordSearchWords = ['MUSEOS','MORAT','OFERTAS','HOTEL','ROCK','OREO','MEDICAL'];
+    const wordSearchWords = ['MUSEOS','MORAT','OFERTAS','HOTEL','ROCK','OREO','MEDICAL','AMOR','RULITOS','CAPIBARA','PLAYA','HELADO','PELICULAS'];
     const wordSearchMarkup = isWordSearch
       ? '<section class="wordsearch-card"><p class="wordsearch-instructions">Toca las letras en orden, en horizontal o vertical. Si encuentras una palabra, quedará marcada.</p><div class="wordsearch-words">' + wordSearchWords.map(word => '<span class="wordsearch-word" data-word="' + word + '">' + word + '</span>').join('') + '</div><div class="wordsearch-grid" aria-label="Sopa de letras interactiva"></div><p class="wordsearch-feedback" aria-live="polite">Encuentra las siete palabras escondidas.</p></section>'
       : '';
@@ -598,69 +598,73 @@ async function renderActivities(activities) {
     const card=document.createElement('article');card.className='activity-card';
     card.innerHTML='<p class="eyebrow">UN MOMENTO PARA COMPARTIR</p><h4>'+esc(activity.title)+'</h4><p>'+esc(activity.prompt||'Hay cosas bonitas que se disfrutan más cuando las compartimos.')+'</p>'+branchMarkup+wordSearchMarkup+(otherAnswer?'<div class="shared-answer"><small>'+otherLabel+'</small><p>'+esc(otherAnswer.answer)+'</p></div>':isAdmin()?'<p class="hint-text">Consuelo todavía no ha compartido sus palabras. Aquí aparecerán cuando responda.</p>':'<p class="hint-text">Eduardo está preparando sus palabras para compartirlas contigo. Vuelve a este rincón pronto. ♡</p>')+(ownAnswer?'<div class="shared-answer"><small>Lo que compartiste</small><p>'+esc(ownAnswer.answer)+'</p></div>':'')+'<label class="activity-response-label">Ahora te toca a ti<textarea rows="4" placeholder="Escribe lo que te nace decir..." '+(ownAnswer?'':'required')+'>'+esc(ownAnswer?.answer||'')+'</textarea></label><button class="btn btn-outline save-activity-response">'+(ownAnswer?'Editar mis palabras':'Compartir mi respuesta')+'</button><p class="result-text" aria-live="polite"></p>';
     if (isWordSearch) {
-      const size = 12;
-      const matrix = Array.from({length:size}, () => Array(size).fill(''));
-      const placements = [
-        {word:'MUSEOS',row:0,col:0,dr:0,dc:1},
-        {word:'MORAT',row:1,col:0,dr:1,dc:0},
-        {word:'OFERTAS',row:3,col:3,dr:0,dc:1},
-        {word:'HOTEL',row:6,col:0,dr:0,dc:1},
-        {word:'ROCK',row:8,col:5,dr:0,dc:1},
-        {word:'OREO',row:5,col:10,dr:1,dc:0},
-        {word:'MEDICAL',row:11,col:2,dr:0,dc:1}
+      const size=13;
+      const matrix=Array.from({length:size},()=>Array(size).fill(''));
+      const placements=[
+        {word:'MUSEOS',row:0,col:0,dr:0,dc:1},{word:'MORAT',row:0,col:8,dr:1,dc:0},
+        {word:'OFERTAS',row:2,col:0,dr:0,dc:1},{word:'HOTEL',row:4,col:8,dr:1,dc:0},
+        {word:'ROCK',row:6,col:0,dr:0,dc:1},{word:'OREO',row:6,col:9,dr:1,dc:0},
+        {word:'MEDICAL',row:8,col:0,dr:0,dc:1},{word:'AMOR',row:10,col:0,dr:0,dc:1},
+        {word:'RULITOS',row:0,col:12,dr:1,dc:0},{word:'CAPIBARA',row:2,col:4,dr:1,dc:0},
+        {word:'PLAYA',row:11,col:4,dr:0,dc:1},{word:'HELADO',row:12,col:0,dr:0,dc:1},
+        {word:'PELICULAS',row:4,col:0,dr:0,dc:1}
       ];
-      placements.forEach(item => [...item.word].forEach((letter,index) => { matrix[item.row+item.dr*index][item.col+item.dc*index]=letter; }));
-      const alphabet = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
-      matrix.forEach(row => row.forEach((letter,index) => { if(!letter) row[index]=alphabet[Math.floor(Math.random()*alphabet.length)]; }));
-      const grid = card.querySelector('.wordsearch-grid');
-      grid.style.setProperty('--wordsearch-size', size);
-      grid.innerHTML = matrix.map((row,r) => row.map((letter,c) => '<button type="button" class="wordsearch-cell" data-row="'+r+'" data-col="'+c+'" aria-label="Fila '+(r+1)+', columna '+(c+1)+', letra '+letter+'">'+letter+'</button>').join('')).join('');
-      const selected = [];
-      const found = new Set();
-      const feedback = card.querySelector('.wordsearch-feedback');
-      const resetSelection = () => {
-        selected.forEach(cell => cell.button.classList.remove('wordsearch-selected'));
-        selected.length = 0;
-      };
-      grid.querySelectorAll('.wordsearch-cell').forEach(button => button.addEventListener('click', () => {
-        if(button.classList.contains('wordsearch-found')) return;
-        const cell = {row:Number(button.dataset.row),col:Number(button.dataset.col),letter:button.textContent,button};
-        if(selected.some(item => item.button===button)) return;
-        if(selected.length) {
-          const first=selected[0];
-          const dr=cell.row-first.row, dc=cell.col-first.col;
-          const directionValid=(dr===0 && dc!==0) || (dc===0 && dr!==0);
-          const stepRow=dr===0?0:Math.sign(dr), stepCol=dc===0?0:Math.sign(dc);
-          const expectedRow=first.row+stepRow*selected.length, expectedCol=first.col+stepCol*selected.length;
-          if(!directionValid || cell.row!==expectedRow || cell.col!==expectedCol) resetSelection();
+      placements.forEach(item=>[...item.word].forEach((letter,index)=>{
+        const r=item.row+item.dr*index,c=item.col+item.dc*index;
+        if(matrix[r][c]&&matrix[r][c]!==letter)throw new Error('Cruce inválido: '+item.word);
+        matrix[r][c]=letter;
+      }));
+      const alphabet='ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+      matrix.forEach(row=>row.forEach((letter,index)=>{if(!letter)row[index]=alphabet[Math.floor(Math.random()*alphabet.length)];}));
+      const grid=card.querySelector('.wordsearch-grid');
+      grid.style.setProperty('--wordsearch-size',size);
+      grid.innerHTML=matrix.map((row,r)=>row.map((letter,c)=>'<button type="button" class="wordsearch-cell" data-row="'+r+'" data-col="'+c+'" aria-label="Fila '+(r+1)+', columna '+(c+1)+', letra '+letter+'">'+letter+'</button>').join('')).join('');
+      const selected=[],found=new Set(),feedback=card.querySelector('.wordsearch-feedback');
+      const responseLabel=card.querySelector('.activity-response-label'),saveButton=card.querySelector('.save-activity-response');
+      const resultText=card.querySelector('.result-text'),textarea=responseLabel.querySelector('textarea');
+      const savedVoucher=ownAnswer?.answer?.startsWith('VALE LIBRE PARA EDUARDO\n');
+      responseLabel.classList.toggle('hidden',!savedVoucher);
+      saveButton.classList.toggle('hidden',!savedVoucher);
+      if(savedVoucher){
+        textarea.value=ownAnswer.answer.replace(/^VALE LIBRE PARA EDUARDO\n?/,'');
+        textarea.readOnly=true;textarea.placeholder='Tu vale guardado';
+        saveButton.classList.add('hidden');
+        resultText.textContent='Este vale ya quedó guardado. ¡Una petición especial para Eduardo! ♡';
+        feedback.textContent='¡Sorpresa desbloqueada! Tu vale está guardado aquí. ♡';
+      }
+      const resetSelection=()=>{selected.forEach(cell=>cell.button.classList.remove('wordsearch-selected'));selected.length=0;};
+      grid.querySelectorAll('.wordsearch-cell').forEach(button=>button.addEventListener('click',()=>{
+        if(button.classList.contains('wordsearch-found')||found.size===wordSearchWords.length)return;
+        const cell={row:Number(button.dataset.row),col:Number(button.dataset.col),letter:button.textContent,button};
+        if(selected.some(item=>item.button===button))return;
+        if(selected.length){
+          const first=selected[0],dr=cell.row-first.row,dc=cell.col-first.col;
+          const valid=(dr===0&&dc!==0)||(dc===0&&dr!==0),sr=dr===0?0:Math.sign(dr),sc=dc===0?0:Math.sign(dc);
+          if(!valid||cell.row!==first.row+sr*selected.length||cell.col!==first.col+sc*selected.length)resetSelection();
         }
-        selected.push(cell);
-        button.classList.add('wordsearch-selected');
-        const sequence=selected.map(item=>item.letter).join('');
-        const reverse=sequence.split('').reverse().join('');
-        const completed=wordSearchWords.find(word=>word===sequence || word===reverse);
-        if(completed) {
-          found.add(completed);
-          selected.forEach(item=>{item.button.classList.remove('wordsearch-selected');item.button.classList.add('wordsearch-found');});
-          const tag=card.querySelector('[data-word="'+completed+'"]');
-          if(tag) tag.classList.add('word-found');
-          selected.length=0;
-          feedback.textContent=found.size===wordSearchWords.length?'¡Encontraste las siete palabras! Guarda tu resultado y cuéntame cuál te hizo sonreír. ♡':'¡Encontraste '+completed+'! Ya llevas '+found.size+' de 7 palabras.';
-          card.querySelector('textarea').value='Encontré estas palabras: '+[...found].join(', ')+'.';
-        } else {
-          const possible=wordSearchWords.some(word=>word.startsWith(sequence)||word.endsWith(sequence));
-          if(!possible) {
-            const last=selected[selected.length-1];
-            resetSelection();
-            if(wordSearchWords.some(word=>word.startsWith(last.letter)||word.endsWith(last.letter))) {
-              selected.push(last);last.button.classList.add('wordsearch-selected');
-            }
-            feedback.textContent='Esa combinación no forma una palabra. Sigue buscando; puedes volver a intentarlo.';
-          } else {
-            feedback.textContent='Vas bien… continúa seleccionando las letras de esa palabra.';
+        selected.push(cell);button.classList.add('wordsearch-selected');
+        const sequence=selected.map(item=>item.letter).join(''),reverse=sequence.split('').reverse().join('');
+        const completed=wordSearchWords.find(word=>word===sequence||word===reverse);
+        if(completed){
+          found.add(completed);selected.forEach(item=>{item.button.classList.remove('wordsearch-selected');item.button.classList.add('wordsearch-found');});
+          card.querySelector('[data-word="'+completed+'"]')?.classList.add('word-found');selected.length=0;
+          feedback.textContent=found.size===13?'¡Encontraste las 13 palabras! Tu vale sorpresa ya está listo. ♡':'¡Encontraste '+completed+'! Ya llevas '+found.size+' de 13 palabras.';
+          if(found.size===13&&!savedVoucher){
+            responseLabel.classList.remove('hidden');saveButton.classList.remove('hidden');
+            textarea.readOnly=false;textarea.value='';textarea.placeholder='Escribe qué te gustaría que Eduardo hiciera por ti…';textarea.rows=3;
+            responseLabel.scrollIntoView({behavior:'smooth',block:'nearest'});textarea.focus();
+            saveButton.textContent='Guardar mi vale sorpresa';
           }
+        }else{
+          const possible=wordSearchWords.some(word=>word.startsWith(sequence)||word.endsWith(sequence));
+          if(!possible){
+            const last=selected[selected.length-1];resetSelection();
+            if(wordSearchWords.some(word=>word.startsWith(last.letter)||word.endsWith(last.letter))){selected.push(last);last.button.classList.add('wordsearch-selected');}
+            feedback.textContent='Esa combinación no forma una palabra. Sigue buscando; puedes volver a intentarlo.';
+          }else feedback.textContent='Vas bien… continúa seleccionando las letras de esa palabra.';
         }
       }));
+      if(savedVoucher)wordSearchWords.forEach(word=>card.querySelector('[data-word="'+word+'"]')?.classList.add('word-found'));
     }
     if (isBranchStory) {
       const savedChoice = ownAnswer?.answer.match(/Elegí la opción ([ABC])/i)?.[1]?.toUpperCase();
@@ -682,10 +686,18 @@ async function renderActivities(activities) {
       if (savedChoice) showOutcome(savedChoice);
     }
     card.querySelector('.save-activity-response').addEventListener('click',async()=>{
-      const answer=card.querySelector('textarea').value.trim();const output=card.querySelector('.result-text');if(!answer){output.textContent='Escribe lo que sientes antes de compartirlo. ♡';return;}
-      if(state.demo){output.textContent='Tus palabras ya forman parte de este recuerdo. ♡';return;}
+      const output=card.querySelector('.result-text'),isWordSearchActivity=activity.title.toLowerCase().includes('sopa de letras'),textarea=card.querySelector('textarea'),rawAnswer=textarea.value.trim();
+      if(isWordSearchActivity&&!rawAnswer.startsWith('VALE LIBRE PARA EDUARDO')){
+        if(card.querySelectorAll('.wordsearch-word.word-found').length!==13){output.textContent='Primero encuentra las 13 palabras para desbloquear tu vale. ♡';return;}
+        if(!rawAnswer){output.textContent='Escribe qué te gustaría que Eduardo hiciera por ti. ♡';textarea.focus();return;}
+      }else if(!rawAnswer){output.textContent='Escribe lo que sientes antes de compartirlo. ♡';return;}
+      if(state.demo){output.textContent='Tu vale sorpresa quedó guardado en esta demostración. ♡';return;}
+      const answer=isWordSearchActivity&&!rawAnswer.startsWith('VALE LIBRE PARA EDUARDO')?'VALE LIBRE PARA EDUARDO\n'+rawAnswer:rawAnswer;
       const {error}=await supabase.from('activity_responses').upsert({activity_id:activity.id,user_id:userId(),answer,published_at:isAdmin()?new Date().toISOString():null,updated_at:new Date().toISOString()},{onConflict:'activity_id,user_id'});
-      if(error){console.error('Error al guardar respuesta compartida:',error);output.textContent='No pudimos guardar tus palabras esta vez. Inténtalo nuevamente.';}else{output.textContent='Tus palabras quedaron guardadas con cariño. '+(isAdmin()?'Ya están listas para que ella las descubra.':'Podrás volver a leerlas cuando quieras. ♡');}
+      if(error){console.error('Error al guardar respuesta compartida:',error);output.textContent='No pudimos guardar tus palabras esta vez. Inténtalo nuevamente.';}else{
+        output.textContent=isWordSearchActivity?'¡Tu vale sorpresa quedó guardado! Eduardo podrá leer lo que te gustaría que hiciera por ti. ♡':'Tus palabras quedaron guardadas con cariño. '+(isAdmin()?'Ya están listas para que ella las descubra.':'Podrás volver a leerlas cuando quieras. ♡');
+        if(isWordSearchActivity){textarea.value=rawAnswer;textarea.readOnly=true;textarea.placeholder='Tu vale guardado';card.querySelector('.save-activity-response').classList.add('hidden');}
+      }
     });
     container.appendChild(card);
   }
