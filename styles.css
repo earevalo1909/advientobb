@@ -780,3 +780,13 @@ body{background:#091b17}
 .activity-card:has(.wordsearch-card) .wordsearch-cell{color:#382b20!important;-webkit-text-fill-color:#382b20!important;background:#fffaf0!important;border:1px solid #b99a6b!important;font-weight:800!important}
 .activity-card:has(.wordsearch-card) .wordsearch-cell.wordsearch-selected{color:#fff!important;-webkit-text-fill-color:#fff!important;background:#9a682d!important;border-color:#714719!important}
 .activity-card:has(.wordsearch-card) .wordsearch-cell.wordsearch-found{color:#173d25!important;-webkit-text-fill-color:#173d25!important;background:#cce6ce!important;border-color:#54845b!important}
+
+
+/* Vale de deseo personalizado · pupiletras día 15 */
+.love-voucher{position:relative;overflow:hidden;margin:22px auto;padding:25px 22px 20px;max-width:620px;text-align:center;color:#3b2b1e!important;background:linear-gradient(135deg,#fff8e9 0%,#f3dfb9 48%,#fff7e6 100%);border:2px dashed #a77a3d;border-radius:18px;box-shadow:0 12px 28px rgba(35,25,14,.18),inset 0 0 0 5px rgba(255,255,255,.45)}
+.love-voucher:before,.love-voucher:after{content:"✦";position:absolute;top:12px;color:#a77a3d;font-size:19px}.love-voucher:before{left:15px}.love-voucher:after{right:15px}
+.love-voucher .voucher-ornament{color:#a77a3d;font-size:19px;letter-spacing:.35em}.love-voucher .voucher-kicker{margin:8px 0 2px!important;color:#8b5c2d!important;font:700 10px/1.4 "DM Sans",sans-serif!important;letter-spacing:.22em}
+.love-voucher h5{margin:4px 0 8px;color:#613d28;font:600 clamp(25px,4vw,34px)/1.1 "Cormorant Garamond",Georgia,serif}.love-voucher .voucher-for{margin:0 0 15px;color:#775b41!important;font:italic 15px/1.5 "Cormorant Garamond",Georgia,serif!important}
+.love-voucher .voucher-request{padding:16px 14px;background:rgba(255,255,255,.66);border:1px solid rgba(150,105,49,.35);border-radius:10px;color:#34251a;font:600 19px/1.55 "Cormorant Garamond",Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.love-voucher .voucher-signature{margin:14px 0 7px;color:#76502c!important;font:italic 14px/1.5 "Cormorant Garamond",Georgia,serif!important}.love-voucher .voucher-from{display:block;color:#8a683d;font:700 9px/1.4 "DM Sans",sans-serif;letter-spacing:.13em;text-transform:uppercase}
+@media(max-width:600px){.love-voucher{padding:22px 14px 17px;margin:17px auto;border-radius:14px}.love-voucher .voucher-request{font-size:18px;padding:14px 11px}.love-voucher h5{font-size:27px}}
